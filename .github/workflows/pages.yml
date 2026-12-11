@@ -1,0 +1,46 @@
+name: Build and deploy Pages
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+      - uses: actions/configure-pages@v5
+        id: pages
+      - name: Build catalogue
+        run: python3 build.py
+        env:
+          SITE_URL: ${{ steps.pages.outputs.base_url }}
+      - name: Preserve downloaded images
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if [ -n "$(ls -A image-archive)" ]; then
+            git add image-archive
+          fi
+          if ! git diff --cached --quiet; then
+            git commit -m "Archive script images"
+            git push
+          fi
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+      - uses: actions/deploy-pages@v4
+        id: deployment
