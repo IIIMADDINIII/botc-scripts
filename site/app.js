@@ -98,9 +98,10 @@ class ScriptSheet extends HTMLElement {
       toolbar.append(element("span", script.difficulty, "badge"), copyButton(script));
       const sheet = element("article", null, "sheet");
       const heading = element("div", null, "sheet-heading");
-      if (script.meta.logo) {
+      const logoImage = Array.isArray(script.meta.logo) ? script.meta.logo[0] : script.meta.logo;
+      if (logoImage) {
         const logo = element("img", null, "logo");
-        logo.src = script.meta.logo;
+        logo.src = logoImage;
         logo.alt = "";
         heading.append(logo);
       }

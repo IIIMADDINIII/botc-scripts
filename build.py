@@ -2,9 +2,11 @@
 """Build the static catalogue from scripts/."""
 
 import hashlib
+import ipaddress
 import json
 import os
 import shutil
+import socket
 import sys
 import urllib.request
 from pathlib import Path
@@ -18,9 +20,27 @@ ROLES_URL = "https://raw.githubusercontent.com/ThePandemoniumInstitute/botc-rele
 DIFFICULTIES = ("Junior", "Grün", "Gelb", "Rot", "Homebrew", "changed rules", "playtest")
 
 
-def fetch(url, limit):
+def validate_image_url(url):
+    parsed = urlparse(url)
+    if parsed.scheme not in ("http", "https") or not parsed.hostname or parsed.username or parsed.password:
+        raise ValueError(f"Image must be a public HTTP(S) URL: {url}")
+    addresses = socket.getaddrinfo(parsed.hostname, parsed.port or (443 if parsed.scheme == "https" else 80))
+    if not addresses or any(not ipaddress.ip_address(address[4][0]).is_global for address in addresses):
+        raise ValueError(f"Image host must resolve to public addresses: {url}")
+
+
+class ImageRedirectHandler(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        validate_image_url(newurl)
+        return super().redirect_request(req, fp, code, msg, headers, newurl)
+
+
+def fetch(url, limit, image=False):
     request = urllib.request.Request(url, headers={"User-Agent": "botc-scripts-builder"})
-    with urllib.request.urlopen(request, timeout=30) as response:
+    if image:
+        validate_image_url(url)
+    opener = urllib.request.build_opener(ImageRedirectHandler()) if image else urllib.request.build_opener()
+    with opener.open(request, timeout=30) as response:
         data = response.read(limit + 1)
     if len(data) > limit:
         raise ValueError(f"Download too large: {url}")
@@ -50,7 +70,7 @@ def archive_image(url, base_url):
     if existing:
         image = existing[0]
     else:
-        data = fetch(url, 10 * 1024 * 1024)
+        data = fetch(url, 10 * 1024 * 1024, image=True)
         image = ARCHIVE / (key + image_extension(data))
         image.write_bytes(data)
     return f"{base_url}/image-archive/{image.name}"

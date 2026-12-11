@@ -20,7 +20,9 @@ supported; an unavailable or unsupported image fails the build rather than
 silently leaving a broken link. Archived images are retained even if a script
 is removed. The workflow commits new images to the default branch, so it needs
 permission to write to that branch. Do not remove the archive if the original
-images may disappear.
+images may disappear. Image hosts and redirects must resolve to public addresses.
+Icons inferred for official character IDs are loaded from the official
+repository and are not part of the archive.
 
 ## Build and deploy
 
