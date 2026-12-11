@@ -15,8 +15,10 @@ objects are supported.
 
 External character `image` URLs (including arrays), and `_meta` `logo` and
 `background` URLs, are downloaded into `image-archive/`. The copied JSON points
-to the deployed copies. PNG, JPEG, GIF, and WebP images up to 10 MiB are
-supported; an unavailable or unsupported image fails the build rather than
+to the deployed copies. PNG, JPEG, GIF, WebP, and static SVG images up to
+10 MiB are supported. SVGs cannot contain scripts, animation, external
+references, or other unsupported content because they are hosted on the site's
+origin. An unavailable or unsupported image fails the build rather than
 silently leaving a broken link. Archived images are retained even if a script
 is removed. The workflow commits new images to the default branch, so it needs
 permission to write to that branch. Do not remove the archive if the original
