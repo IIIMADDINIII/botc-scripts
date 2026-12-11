@@ -1,5 +1,7 @@
 import json
 import os
+import subprocess
+import sys
 import tempfile
 import unittest
 from pathlib import Path
@@ -25,7 +27,8 @@ class BuildTests(unittest.TestCase):
             (scripts / "example.json").write_text(json.dumps(script), encoding="utf-8")
             roles = [{"id": "washerwoman", "name": "Washerwoman", "team": "townsfolk", "ability": "Knows a role."}]
             png = b"\x89PNG\r\n\x1a\nexample"
-            svg = b'<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg"><rect width="10" height="10"/></svg>'
+            svg = (b'<?xml version="1.0"?><!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg">'
+                   b'<image href="https://example.com/texture.png"/></svg>')
 
             def fetch(url, limit, image=False):
                 return (svg if url == svg_url else png) if image else json.dumps(roles).encode()
@@ -35,7 +38,14 @@ class BuildTests(unittest.TestCase):
                  patch.object(build, "DIST", root / "dist"), \
                  patch.object(build, "fetch", side_effect=fetch) as mocked_fetch, \
                  patch.dict(os.environ, {"SITE_URL": "https://example.github.io/repo"}):
-                build.build()
+                with self.assertLogs("build", level="INFO") as logs:
+                    build.build()
+                output = "\n".join(logs.output)
+                self.assertIn("Found 1 scripts", output)
+                self.assertIn("Downloading official role catalogue", output)
+                self.assertIn("Processing script 1/1:", output)
+                self.assertIn("Downloading image: example.com/background.svg", output)
+                self.assertIn("Built 1 scripts", output)
                 result = json.loads((root / "dist" / "catalogue.json").read_text())[0]
                 self.assertEqual((result["name"], result["difficulty"], result["version"]), ("Example", "Grün", "2"))
                 self.assertEqual(result["characters"][0]["ability"], "Knows a role.")
@@ -46,8 +56,49 @@ class BuildTests(unittest.TestCase):
                 self.assertTrue(background.endswith(".svg"))
                 self.assertEqual((root / "dist" / "image-archive" / background.rsplit("/", 1)[-1]).read_bytes(), svg)
                 self.assertEqual(mocked_fetch.call_count, 3)
-                build.build()
+                with self.assertLogs("build", level="INFO") as logs:
+                    build.build()
+                self.assertIn("Using archived image: example.com/background.svg", "\n".join(logs.output))
                 self.assertEqual(mocked_fetch.call_count, 4)
+
+    def test_cli_logs_download_and_full_chained_traceback(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            (root / "scripts").mkdir()
+            (root / "site").mkdir()
+            for name in ("index.html", "script.html", "app.js", "style.css"):
+                (root / "site" / name).write_text("", encoding="utf-8")
+            (root / "scripts" / "example.json").write_text(json.dumps([
+                {"id": "_meta", "background": "https://example.com/image.svg?token=secret"}
+            ]), encoding="utf-8")
+            code = """
+import sys
+from pathlib import Path
+import build
+root = Path(sys.argv[1])
+build.ROOT = root
+build.SCRIPTS = root / "scripts"
+build.ARCHIVE = root / "archive"
+build.DIST = root / "dist"
+def fetch(url, limit, image=False):
+    if image:
+        raise TimeoutError("The read operation timed out")
+    return b"[]"
+build.fetch = fetch
+build.main()
+"""
+            result = subprocess.run(
+                [sys.executable, "-c", code, str(root)], capture_output=True, text=True,
+                env={**os.environ, "SITE_URL": "https://example.com"},
+            )
+            self.assertEqual(result.returncode, 1)
+            self.assertIn("Processing script 1/1: scripts/example.json", result.stderr)
+            self.assertIn("Downloading image: example.com/image.svg", result.stderr)
+            self.assertNotIn("token=secret", result.stderr)
+            self.assertIn("Traceback (most recent call last)", result.stderr)
+            self.assertIn("TimeoutError: The read operation timed out", result.stderr)
+            self.assertIn("The above exception was the direct cause", result.stderr)
+            self.assertIn("ValueError: scripts/example.json: The read operation timed out", result.stderr)
 
     def test_rejects_private_image_hosts_and_non_images(self):
         with self.assertRaises(ValueError):
@@ -55,19 +106,20 @@ class BuildTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             build.image_extension(b"<html></html>")
 
-    def test_svg_formats_and_safe_local_references(self):
+    def test_svg_formats(self):
         examples = [
             b"<svg></svg>",
             b'\xef\xbb\xbf<?xml version="1.0"?><svg xmlns="http://www.w3.org/2000/svg">'
             b'<defs><linearGradient id="g"/></defs><style>rect { fill: url(#g) }</style>'
             b'<rect fill="url(#g)"/></svg>',
             '<svg xmlns="http://www.w3.org/2000/svg"/>'.encode("utf-16"),
+            b'<s:svg xmlns:s="http://www.w3.org/2000/svg"/>',
         ]
         for data in examples:
             with self.subTest(data=data):
                 self.assertEqual(build.image_extension(data), ".svg")
 
-    def test_rejects_unsafe_svg(self):
+    def test_accepts_svg_without_content_validation(self):
         examples = [
             b'<svg><script>alert(1)</script></svg>',
             b'<svg onload="alert(1)"/>',
@@ -79,10 +131,11 @@ class BuildTests(unittest.TestCase):
             b'<!DOCTYPE svg [<!ENTITY x "x">]><svg>&x;</svg>',
             b'<?xml-stylesheet href="https://example.com/a.css"?><svg/>',
             b'<svg><animate attributeName="href" to="https://example.com/"/></svg>',
+            b'<svg><unrecognized-element/>',
         ]
         for data in examples:
-            with self.subTest(data=data), self.assertRaises(ValueError):
-                build.image_extension(data)
+            with self.subTest(data=data):
+                self.assertEqual(build.image_extension(data), ".svg")
 
 
 if __name__ == "__main__":

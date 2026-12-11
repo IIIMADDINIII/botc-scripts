@@ -15,10 +15,11 @@ objects are supported.
 
 External character `image` URLs (including arrays), and `_meta` `logo` and
 `background` URLs, are downloaded into `image-archive/`. The copied JSON points
-to the deployed copies. PNG, JPEG, GIF, WebP, and static SVG images up to
-10 MiB are supported. SVGs cannot contain scripts, animation, external
-references, or other unsupported content because they are hosted on the site's
-origin. An unavailable or unsupported image fails the build rather than
+to the deployed copies. PNG, JPEG, GIF, WebP, and SVG images up to
+10 MiB are supported. SVG files are archived unchanged without content
+validation or sanitization. Only use SVGs from trusted sources: archived files
+are served from the site's origin and can contain active content.
+An unavailable or unsupported image fails the build rather than
 silently leaving a broken link. Archived images are retained even if a script
 is removed. The workflow commits new images to the default branch, so it needs
 permission to write to that branch. Do not remove the archive if the original
@@ -29,7 +30,9 @@ repository and are not part of the archive.
 ## Build and deploy
 
 Run `python3 build.py` with Python 3. The build downloads the official role
-catalogue when scripts are present. For local preview, run
+catalogue when scripts are present. It logs progress, including script names
+and image hosts and paths (without query strings), and prints a full traceback
+if it fails. For local preview, run
 `python3 -m http.server 8000 --directory dist` and visit
 `http://localhost:8000/`. Set `SITE_URL` to the full public site URL (including
 the repository path, without a trailing slash) when building for another host;
