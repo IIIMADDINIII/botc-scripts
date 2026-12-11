@@ -5,10 +5,12 @@ import hashlib
 import ipaddress
 import json
 import os
+import re
 import shutil
 import socket
 import sys
 import urllib.request
+import xml.parsers.expat
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -18,6 +20,80 @@ ARCHIVE = ROOT / "image-archive"
 DIST = ROOT / "dist"
 ROLES_URL = "https://raw.githubusercontent.com/ThePandemoniumInstitute/botc-release/main/resources/data/roles.json"
 DIFFICULTIES = ("Junior", "Grün", "Gelb", "Rot", "Homebrew", "changed rules", "playtest")
+SVG_NAMESPACE = "http://www.w3.org/2000/svg"
+SVG_ELEMENTS = frozenset("""
+    svg g defs symbol use image switch a title desc metadata
+    path rect circle ellipse line polyline polygon text tspan textPath
+    linearGradient radialGradient stop pattern clipPath mask marker
+    filter feBlend feColorMatrix feComponentTransfer feComposite feConvolveMatrix
+    feDiffuseLighting feDisplacementMap feDistantLight feDropShadow feFlood
+    feFuncA feFuncB feFuncG feFuncR feGaussianBlur feImage feMerge feMergeNode
+    feMorphology feOffset fePointLight feSpecularLighting feSpotLight feTile
+    feTurbulence style
+""".split())
+LOCAL_CSS_URL = re.compile(r"url\s*\(\s*(['\"]?)#[\w:.-]+\1\s*\)", re.IGNORECASE)
+
+
+def validate_svg(data):
+    parser = xml.parsers.expat.ParserCreate(namespace_separator=" ")
+    depth = 0
+    style_text = None
+
+    def reject(*args):
+        raise ValueError("SVG contains unsupported or unsafe content")
+
+    def check_css(value):
+        if "\\" in value or "/*" in value or "@" in value:
+            reject()
+        if re.search(r"(?:url|image|image-set|src)\s*\(", LOCAL_CSS_URL.sub("", value), re.IGNORECASE):
+            reject()
+
+    def start(name, attrs):
+        nonlocal depth, style_text
+        if style_text is not None:
+            reject()
+        parts = name.split(" ")
+        namespace, tag = (parts[0], parts[1]) if len(parts) == 2 else ("", parts[0])
+        if namespace not in ("", SVG_NAMESPACE) or tag not in SVG_ELEMENTS or (depth == 0 and tag != "svg"):
+            reject()
+        depth += 1
+        if tag == "style":
+            style_text = []
+        for name, value in attrs.items():
+            parts = name.split(" ")
+            attr = parts[-1]
+            if len(parts) == 2 and parts[0] not in (
+                "http://www.w3.org/1999/xlink", "http://www.w3.org/XML/1998/namespace"
+            ):
+                reject()
+            if len(parts) == 2 and parts[0] == "http://www.w3.org/XML/1998/namespace" and attr == "base":
+                reject()
+            if attr.lower().startswith("on"):
+                reject()
+            if attr == "href" and not value.startswith("#"):
+                reject()
+            check_css(value)
+
+    def end(name):
+        nonlocal depth, style_text
+        depth -= 1
+        if name.split(" ")[-1] == "style":
+            check_css("".join(style_text))
+            style_text = None
+
+    def text(value):
+        if style_text is not None:
+            style_text.append(value)
+
+    parser.StartElementHandler = start
+    parser.EndElementHandler = end
+    parser.CharacterDataHandler = text
+    parser.StartDoctypeDeclHandler = reject
+    parser.ProcessingInstructionHandler = reject
+    try:
+        parser.Parse(data, True)
+    except xml.parsers.expat.ExpatError as error:
+        raise ValueError("Invalid SVG image") from error
 
 
 def validate_image_url(url):
@@ -56,7 +132,8 @@ def image_extension(data):
         return ".gif"
     if data.startswith(b"RIFF") and data[8:12] == b"WEBP":
         return ".webp"
-    raise ValueError("Only PNG, JPEG, GIF, and WebP images are supported")
+    validate_svg(data)
+    return ".svg"
 
 
 def archive_image(url, base_url):
