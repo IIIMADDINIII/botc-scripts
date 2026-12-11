@@ -1,5 +1,6 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -97,8 +98,61 @@ build.main()
             self.assertNotIn("token=secret", result.stderr)
             self.assertIn("Traceback (most recent call last)", result.stderr)
             self.assertIn("TimeoutError: The read operation timed out", result.stderr)
-            self.assertIn("The above exception was the direct cause", result.stderr)
-            self.assertIn("ValueError: scripts/example.json: The read operation timed out", result.stderr)
+            self.assertIn("Image archival failed for scripts/example.json: _meta.background", result.stderr)
+            self.assertIn("ValueError: 1 image(s) could not be archived:", result.stderr)
+            self.assertIn("scripts/example.json: _meta.background: The read operation timed out", result.stderr)
+
+    def test_failed_images_do_not_stop_downloads_and_successes_are_reused(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            scripts = root / "scripts"
+            scripts.mkdir()
+            failed = "https://example.com/failed.png"
+            invalid = "https://example.com/invalid.png"
+            logo = "https://example.com/logo.png"
+            character = "https://example.com/character.png"
+            later = "https://example.com/later.png"
+            (scripts / "a.json").write_text(json.dumps([
+                {"id": "_meta", "background": failed, "logo": logo},
+                {"id": "custom", "image": [invalid, character]},
+            ]), encoding="utf-8")
+            (scripts / "b.json").write_text(json.dumps([
+                {"id": "_meta", "background": later},
+            ]), encoding="utf-8")
+            png = b"\x89PNG\r\n\x1a\nexample"
+
+            def fetch(url, limit, image=False):
+                if not image:
+                    return b"[]"
+                if url == failed:
+                    raise TimeoutError("The read operation timed out")
+                if url == invalid:
+                    return b"not an image"
+                return png
+
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", scripts), \
+                 patch.object(build, "ARCHIVE", root / "archive"), \
+                 patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "fetch", side_effect=fetch) as mocked_fetch, \
+                 patch.dict(os.environ, {"SITE_URL": "https://example.com"}):
+                with self.assertLogs("build", level="INFO") as logs, \
+                     self.assertRaisesRegex(ValueError, r"2 image\(s\) could not be archived"):
+                    build.build()
+                self.assertEqual([call.args[0] for call in mocked_fetch.call_args_list],
+                                 [build.ROLES_URL, logo, failed, invalid, character, later])
+                self.assertEqual(len(list((root / "archive").glob("*.png"))), 3)
+                self.assertFalse((root / "dist" / "catalogue.json").exists())
+                self.assertIn("TimeoutError: The read operation timed out", "\n".join(logs.output))
+                self.assertIn("Processing script 2/2: scripts/b.json", "\n".join(logs.output))
+                mocked_fetch.reset_mock()
+                mocked_fetch.side_effect = lambda url, limit, image=False: png if image else b"[]"
+                build.build()
+                self.assertEqual([call.args[0] for call in mocked_fetch.call_args_list],
+                                 [build.ROLES_URL, failed, invalid])
+                self.assertEqual(len(list((root / "dist" / "image-archive").glob("*.png"))), 5)
+                self.assertEqual(len(json.loads((root / "dist" / "catalogue.json").read_text())), 2)
 
     def test_rejects_private_image_hosts_and_non_images(self):
         with self.assertRaises(ValueError):

@@ -19,8 +19,9 @@ to the deployed copies. PNG, JPEG, GIF, WebP, and SVG images up to
 10 MiB are supported. SVG files are archived unchanged without content
 validation or sanitization. Only use SVGs from trusted sources: archived files
 are served from the site's origin and can contain active content.
-An unavailable or unsupported image fails the build rather than
-silently leaving a broken link. Archived images are retained even if a script
+An unavailable or unsupported image is logged with its traceback; the build
+continues trying the remaining images, then fails if any could not be archived
+rather than publishing broken links. Archived images are retained even if a script
 is removed. The workflow commits new images to the default branch, so it needs
 permission to write to that branch. Do not remove the archive if the original
 images may disappear. Image hosts and redirects must resolve to public addresses.
@@ -40,7 +41,9 @@ this is used for image URLs in copied JSON.
 
 In repository settings, enable Pages with **GitHub Actions** as the source.
 Run **Build and deploy Pages** from the Actions tab after adding scripts. It
-builds the default branch, archives new images there, and deploys to Pages.
+builds the default branch and archives new images there even if the build fails.
+Deployment only runs after a successful build. Rerunning a failed build reuses
+the preserved images and tries downloading the missing ones again.
 Branch protection must permit the workflow to commit its archive changes.
 Clipboard access requires HTTPS or localhost.
 
