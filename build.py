@@ -2,6 +2,7 @@
 """Build the static catalogue from scripts/."""
 
 import hashlib
+import http.client
 import ipaddress
 import json
 import logging
@@ -84,7 +85,18 @@ def archive_image(url, base_url):
     return f"{base_url}/image-archive/{image.name}"
 
 
-def archive_script_images(script, base_url):
+def archive_script_images(script, base_url, script_path):
+    errors = []
+
+    def archive(url, item, field):
+        try:
+            return archive_image(url, base_url)
+        except (OSError, ValueError, http.client.HTTPException) as error:
+            context = f"{script_path}: {item.get('id', 'unknown')}.{field}"
+            logger.exception("Image archival failed for %s", context)
+            errors.append(f"{context}: {error}")
+            return url
+
     for item in script:
         if not isinstance(item, dict):
             continue
@@ -92,8 +104,9 @@ def archive_script_images(script, base_url):
         for field in fields:
             if field in item:
                 value = item[field]
-                item[field] = ([archive_image(url, base_url) for url in value]
-                               if isinstance(value, list) else archive_image(value, base_url))
+                item[field] = ([archive(url, item, field) for url in value]
+                               if isinstance(value, list) else archive(value, item, field))
+    return errors
 
 
 def build():
@@ -114,13 +127,14 @@ def build():
         logger.info("Downloading official role catalogue")
         roles = {role["id"]: role for role in json.loads(fetch(ROLES_URL, 5 * 1024 * 1024))}
     catalogue = []
+    image_errors = []
     for index, path in enumerate(paths, 1):
         logger.info("Processing script %d/%d: scripts/%s", index, len(paths), path.relative_to(SCRIPTS))
         try:
             script = json.loads(path.read_text(encoding="utf-8-sig"))
             if not isinstance(script, list):
                 raise ValueError("Expected a JSON array")
-            archive_script_images(script, base_url)
+            image_errors.extend(archive_script_images(script, base_url, Path("scripts") / path.relative_to(SCRIPTS)))
             meta = next((item for item in script if isinstance(item, dict) and item.get("id") == "_meta"), {})
             difficulty = str(meta.get("difficulty", ""))
             if not difficulty:
@@ -150,6 +164,8 @@ def build():
             })
         except Exception as error:
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
+    if image_errors:
+        raise ValueError(f"{len(image_errors)} image(s) could not be archived:\n" + "\n".join(image_errors))
     catalogue.sort(key=lambda item: str(item["name"]).casefold())
     logger.info("Writing catalogue and copying archived images")
     (DIST / "catalogue.json").write_text(json.dumps(catalogue, ensure_ascii=False), encoding="utf-8")
