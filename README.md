@@ -1,2 +1,42 @@
-# botc-scripts
-Website host, view and filter botc scripts
+# Clocktower Scripts
+
+A static, framework-free library for Blood on the Clocktower scripts.
+
+## Add scripts
+
+Put script-tool JSON arrays in `scripts/`, including subdirectories. Standard
+`_meta` fields `name` and `author` are shown in the library. Optionally add
+`version` and `difficulty` to `_meta`; alternatively, put the file in a
+directory named `Junior`, `Grün`, `Gelb`, `Rot`, `Homebrew`, `changed rules`,
+or `playtest`. The metadata difficulty takes precedence. Scripts without a
+recognized difficulty are shown as Uncategorized. Filenames are used when
+there is no script name. Both official character IDs and full custom character
+objects are supported.
+
+External character `image` URLs (including arrays), and `_meta` `logo` and
+`background` URLs, are downloaded into `image-archive/`. The copied JSON points
+to the deployed copies. PNG, JPEG, GIF, and WebP images up to 10 MiB are
+supported; an unavailable or unsupported image fails the build rather than
+silently leaving a broken link. Archived images are retained even if a script
+is removed. The workflow commits new images to the default branch, so it needs
+permission to write to that branch. Do not remove the archive if the original
+images may disappear.
+
+## Build and deploy
+
+Run `python3 build.py` with Python 3. The build downloads the official role
+catalogue when scripts are present. For local preview, run
+`python3 -m http.server 8000 --directory dist` and visit
+`http://localhost:8000/`. Set `SITE_URL` to the full public site URL (including
+the repository path, without a trailing slash) when building for another host;
+this is used for image URLs in copied JSON.
+
+In repository settings, enable Pages with **GitHub Actions** as the source.
+Run **Build and deploy Pages** from the Actions tab after adding scripts. It
+builds the default branch, archives new images there, and deploys to Pages.
+Branch protection must permit the workflow to commit its archive changes.
+Clipboard access requires HTTPS or localhost.
+
+Blood on the Clocktower is a trademark of The Pandemonium Institute. This is an
+unofficial fan project. Official character data is fetched from
+[botc-release](https://github.com/ThePandemoniumInstitute/botc-release).
