@@ -11,6 +11,7 @@ import re
 import shutil
 import socket
 import sys
+import tempfile
 import urllib.request
 from pathlib import Path
 from urllib.parse import quote, urlparse
@@ -49,6 +50,38 @@ def fetch(url, limit, image=False):
     if len(data) > limit:
         raise ValueError(f"Download too large: {url}")
     return data
+
+
+def parse_roles(data):
+    roles = json.loads(data)
+    if not isinstance(roles, list) or any(
+        not isinstance(role, dict) or not isinstance(role.get("id"), str) for role in roles
+    ):
+        raise ValueError("Official role catalogue must be an array of objects with string IDs")
+    return {role["id"]: role for role in roles}
+
+
+def load_roles():
+    cache = ROOT / "role-catalogue.json"
+    logger.info("Downloading official role catalogue")
+    try:
+        data = fetch(ROLES_URL, 5 * 1024 * 1024)
+        roles = parse_roles(data)
+    except (OSError, ValueError, http.client.HTTPException):
+        if not cache.exists():
+            raise
+        logger.warning("Official role catalogue download failed; using stale cached version from %s",
+                       cache, exc_info=True)
+        return parse_roles(cache.read_bytes())
+    with tempfile.NamedTemporaryFile(dir=cache.parent, delete=False) as temporary:
+        temporary_path = Path(temporary.name)
+        try:
+            temporary.write(data)
+            temporary.close()
+            temporary_path.replace(cache)
+        finally:
+            temporary_path.unlink(missing_ok=True)
+    return roles
 
 
 def image_extension(data):
@@ -124,8 +157,7 @@ def build():
     logger.info("Found %d scripts", len(paths))
     roles = {}
     if paths:
-        logger.info("Downloading official role catalogue")
-        roles = {role["id"]: role for role in json.loads(fetch(ROLES_URL, 5 * 1024 * 1024))}
+        roles = load_roles()
     catalogue = []
     image_errors = []
     for index, path in enumerate(paths, 1):
