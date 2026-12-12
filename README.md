@@ -123,3 +123,19 @@ erfordert HTTPS oder localhost.
 Blood on the Clocktower ist eine Marke des Pandemonium Institute. Dies ist ein
 inoffizielles Fanprojekt. Offizielle Charakterdaten stammen aus
 [botc-release](https://github.com/ThePandemoniumInstitute/botc-release).
+
+
+Missing scripts:
+ * Gelb:
+   - Bad Moon Trouble
+   - Fishbucket
+   - Mix it up
+   - Monkeys in Trouble
+   - This one time, at band camp
+   - Trouble Talking
+   - You can't hide
+ * Rot:
+   - Adel und Intrigen
+   - All in Hadikhia
+   - Are you killing me?
+   - 
