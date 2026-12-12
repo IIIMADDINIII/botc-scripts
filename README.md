@@ -1,11 +1,13 @@
-# Clocktower Scripts
+# Clocktower-Skripte
 
-A static, framework-free library for Blood on the Clocktower scripts.
+Eine statische, frameworkfreie Bibliothek für Blood-on-the-Clocktower-Skripte.
 
-## Add scripts
+## [Zur Skriptbibliothek →](https://iiimaddiniii.github.io/botc-scripts/)
 
-Put each script in its own folder directly under `scripts/`, with one
-script-tool JSON array per version. For example:
+## Skripte hinzufügen
+
+Lege für jedes Skript einen eigenen Ordner direkt unter `scripts/` an. Jede
+Version wird als JSON-Array im Script-Tool-Format gespeichert. Zum Beispiel:
 
 ```text
 scripts/
@@ -15,39 +17,52 @@ scripts/
     beta.json
 ```
 
-The required folder format is `Script Name - Author Name [tags]`, with a
-nonempty script name and author separated by ` - ` and any number of optional
-trailing `[tags]`. Invalid folder names cause a build error. Script name and
-author pairs must be unique even when tags differ; different authors may use
-the same script name. Each filename (without `.json`)
-supplies its version, regardless of `_meta.version`. List entries and searches
-always use the folder's script name and author, regardless of the selected
-version. Only the script sheet uses the selected JSON's `_meta.name` and
-`_meta.author`, independently falling back to the folder values when missing
-or empty. The largest numeric version in `X`, `X.Y`, or
-`X.Y.Z` format is selected by default, comparing components numerically and
-treating missing components as zero. Other versions remain selectable; if no
-version is numeric, the first filename in sorted order is selected. Manual
-selections are saved in the browser's local storage. Both official character
-IDs and full custom character objects are supported. Script names, character
-details, and other supplied data are displayed as authored. Version dropdowns
-list numeric versions newest-first, followed by other version names in descending
-natural order.
-Script links use the folder's script name and author (without tags), for example
-`script.html?name=My%20Script&author=Author%20Name&version=1.1`.
-Version preferences are stored separately for each name and author pair.
-Existing name-only and ID-based links are converted when they identify a single
-script; ambiguous links ask the visitor to choose a script from the library.
-Old version preferences are reused only when the script name is unambiguous.
-Clicking anywhere on a list card opens its selected version; the version
-selector and copy button remain independently usable.
-Search and tag/role filters are reflected in the library URL as `search`, `tag`
-and `role` parameters. Shared links restore them, and browser back/forward
-navigation restores previous filter states.
+Das erforderliche Ordnerformat ist `Skriptname - Autorenname [Tags]`. Skriptname
+und Autorenname müssen nicht leer sein und durch ` - ` getrennt werden. Am Ende
+können beliebig viele optionale `[Tags]` stehen. Ungültige Ordnernamen führen zu
+einem Build-Fehler. Die Kombination aus Skriptname und Autorenname muss
+eindeutig sein, auch wenn sich die Tags unterscheiden. Verschiedene Autoren
+dürfen denselben Skriptnamen verwenden.
 
-### Tag appearance
+Der Dateiname ohne `.json` bestimmt die Version, unabhängig von `_meta.version`.
+In der Liste und bei der Suche werden unabhängig von der gewählten Version
+immer Skriptname und Autor aus dem Ordnernamen verwendet. Nur die
+Skriptübersicht verwendet `_meta.name` und `_meta.author` aus der ausgewählten
+JSON-Datei. Fehlt einer dieser Werte oder ist er leer, wird jeweils der
+entsprechende Wert aus dem Ordnernamen verwendet.
 
-Edit `site/tags.json` to map folder tags to display labels and CSS border colors:
+Standardmäßig wird die höchste numerische Version im Format `X`, `X.Y` oder
+`X.Y.Z` ausgewählt. Die Bestandteile werden numerisch verglichen; fehlende
+Bestandteile zählen als null. Andere Versionen bleiben auswählbar. Gibt es
+keine numerische Version, wird der erste Dateiname in sortierter Reihenfolge
+ausgewählt. In der Versionsauswahl stehen numerische Versionen in absteigender
+Reihenfolge, gefolgt von den übrigen Versionsnamen in absteigender natürlicher
+Sortierung. Manuelle Auswahlen werden im lokalen Speicher des Browsers für jede
+Kombination aus Skriptname und Autor getrennt gespeichert.
+
+Sowohl offizielle Charakter-IDs als auch vollständige benutzerdefinierte
+Charakterobjekte werden unterstützt. Skriptnamen, Charakterdetails und andere
+bereitgestellte Daten werden wie eingegeben angezeigt.
+
+Skriptlinks verwenden den Skriptnamen und den Autor aus dem Ordnernamen ohne
+Tags, zum Beispiel
+`script.html?name=My%20Script&author=Author%20Name&version=1.1`. Alte Links
+mit nur dem Namen oder einer ID werden umgewandelt, wenn sie genau ein Skript
+identifizieren. Bei mehrdeutigen Links muss das Skript in der Bibliothek
+ausgewählt werden. Alte Versionsauswahlen werden nur übernommen, wenn der
+Skriptname eindeutig ist.
+
+Ein Klick auf eine beliebige Stelle einer Skriptkarte öffnet die ausgewählte
+Version. Die Versionsauswahl und die Schaltfläche zum Kopieren bleiben separat
+bedienbar. Suche und Tag-/Rollenfilter stehen als Parameter `search`, `tag` und
+`role` in der URL der Bibliothek. Geteilte Links stellen diese Einstellungen
+wieder her; mit den Zurück- und Vorwärtsfunktionen des Browsers lassen sich
+vorherige Filterzustände wiederherstellen.
+
+### Darstellung der Tags
+
+In `site/tags.json` können Tags aus Ordnernamen Anzeigetexte und
+CSS-Rahmenfarben zugeordnet werden:
 
 ```json
 {
@@ -55,47 +70,56 @@ Edit `site/tags.json` to map folder tags to display labels and CSS border colors
 }
 ```
 
-Labels are used in both views and the tag filter; folder names and filter values
-remain unchanged. Unmapped tags retain their original text and have white borders.
+Die Anzeigetexte werden in beiden Ansichten und im Tag-Filter verwendet.
+Ordnernamen und Filterwerte bleiben unverändert. Nicht zugeordnete Tags behalten
+ihren ursprünglichen Text und haben einen weißen Rahmen.
 
-External character `image` URLs (including arrays), and `_meta` `logo` and
-`background` URLs, are downloaded into `image-archive/`. The copied JSON points
-to the deployed copies. PNG, JPEG, GIF, WebP, and SVG images up to
-10 MiB are supported. SVG files are archived unchanged without content
-validation or sanitization. Only use SVGs from trusted sources: archived files
-are served from the site's origin and can contain active content.
-An unavailable or unsupported image is logged with its traceback; the build
-continues trying the remaining images, then fails if any could not be archived
-rather than publishing broken links. Archived images are retained even if a script
-is removed. The workflow commits new images to the default branch, so it needs
-permission to write to that branch. Do not remove the archive if the original
-images may disappear. Image hosts and redirects must resolve to public addresses.
-Icons inferred for official character IDs are loaded from the official
-repository and are not part of the archive.
+Externe `image`-URLs von Charakteren (einschließlich Arrays) sowie die
+`_meta`-URLs `logo` und `background` werden in `image-archive/` heruntergeladen.
+Das kopierte JSON verweist auf die bereitgestellten Kopien. Unterstützt werden
+PNG, JPEG, GIF, WebP und SVG bis zu 10 MiB. SVG-Dateien werden unverändert und
+ohne Inhaltsprüfung oder Bereinigung archiviert. Verwende nur SVGs aus
+vertrauenswürdigen Quellen: Archivierte Dateien werden vom Ursprung der Website
+ausgeliefert und können aktive Inhalte enthalten.
 
-## Build and deploy
+Nicht verfügbare oder nicht unterstützte Bilder werden mit ihrem vollständigen
+Fehler-Traceback protokolliert. Der Build versucht zunächst, die übrigen Bilder
+herunterzuladen, schlägt anschließend aber fehl, wenn Bilder nicht archiviert
+werden konnten, statt defekte Links zu veröffentlichen. Archivierte Bilder
+bleiben auch nach dem Entfernen eines Skripts erhalten. Der Workflow committet
+neue Bilder in den Standardbranch und benötigt dafür Schreibrechte. Entferne
+das Archiv nicht, wenn die Originalbilder verschwinden könnten. Bild-Hosts und
+Weiterleitungen müssen zu öffentlichen IP-Adressen aufgelöst werden.
+Automatisch für offizielle Charakter-IDs ermittelte Icons werden aus dem
+offiziellen Repository geladen und sind nicht Teil des Archivs.
 
-Run `python3 build.py` with Python 3. The build downloads the official role
-catalogue when scripts are present and saves it to `role-catalogue.json`.
-If downloading fails, it uses the last successfully downloaded catalogue and
-logs a warning that the cached version is stale. Without a usable cache, the
-build fails. It logs progress, including script names
-and image hosts and paths (without query strings), and prints a full traceback
-if it fails. For local preview, run
-`python3 -m http.server 8000 --directory dist` and visit
-`http://localhost:8000/`. Set `SITE_URL` to the full public site URL (including
-the repository path, without a trailing slash) when building for another host;
-this is used for image URLs in copied JSON.
+## Erstellen und bereitstellen
 
-In repository settings, enable Pages with **GitHub Actions** as the source.
-Run **Build and deploy Pages** from the Actions tab after adding scripts. It
-builds the default branch and preserves new images and the downloaded role
-catalogue there even if the build fails.
-Deployment only runs after a successful build. Rerunning a failed build reuses
-the preserved images and tries downloading the missing ones again.
-Branch protection must permit the workflow to commit its archive changes.
-Clipboard access requires HTTPS or localhost.
+Führe `python3 build.py` mit Python 3 aus. Wenn Skripte vorhanden sind, lädt der
+Build den offiziellen Rollenkatalog herunter und speichert ihn in
+`role-catalogue.json`. Schlägt der Download fehl, wird der zuletzt erfolgreich
+heruntergeladene Katalog verwendet und eine Warnung zum veralteten Cache
+ausgegeben. Ohne verwendbaren Cache schlägt der Build fehl. Er protokolliert
+den Fortschritt einschließlich Skriptnamen sowie Hosts und Pfaden der Bilder
+(ohne Query-Strings) und gibt bei Fehlern den vollständigen Traceback aus.
 
-Blood on the Clocktower is a trademark of The Pandemonium Institute. This is an
-unofficial fan project. Official character data is fetched from
+Für eine lokale Vorschau führe
+`python3 -m http.server 8000 --directory dist` aus und öffne
+`http://localhost:8000/`. Setze `SITE_URL` beim Erstellen für einen anderen
+Host auf die vollständige öffentliche Website-URL einschließlich
+Repository-Pfad, aber ohne abschließenden Schrägstrich. Sie wird für Bild-URLs
+im kopierten JSON verwendet.
+
+Aktiviere in den Repository-Einstellungen Pages mit **GitHub Actions** als
+Quelle. Führe nach dem Hinzufügen von Skripten im Actions-Tab **Build and
+deploy Pages** aus. Der Workflow erstellt den Standardbranch und speichert neue
+Bilder sowie den heruntergeladenen Rollenkatalog dort auch dann, wenn der Build
+fehlschlägt. Die Bereitstellung erfolgt nur nach einem erfolgreichen Build. Bei
+einem erneuten Versuch werden bereits gespeicherte Bilder wiederverwendet und
+fehlende Bilder erneut heruntergeladen. Der Branch-Schutz muss dem Workflow
+erlauben, Änderungen am Archiv zu committen. Der Zugriff auf die Zwischenablage
+erfordert HTTPS oder localhost.
+
+Blood on the Clocktower ist eine Marke des Pandemonium Institute. Dies ist ein
+inoffizielles Fanprojekt. Offizielle Charakterdaten stammen aus
 [botc-release](https://github.com/ThePandemoniumInstitute/botc-release).
