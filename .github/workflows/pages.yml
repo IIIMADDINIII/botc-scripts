@@ -28,7 +28,7 @@ jobs:
         run: python3 build.py
         env:
           SITE_URL: ${{ steps.pages.outputs.base_url }}
-      - name: Preserve downloaded images
+      - name: Preserve downloaded images and role catalogue
         if: ${{ !cancelled() }}
         run: |
           git config user.name "github-actions[bot]"
@@ -36,8 +36,11 @@ jobs:
           if [ -d image-archive ]; then
             git add image-archive
           fi
+          if [ -f role-catalogue.json ]; then
+            git add role-catalogue.json
+          fi
           if ! git diff --cached --quiet; then
-            git commit -m "Archive script images"
+            git commit -m "Preserve script images and role catalogue"
             git push
           fi
       - uses: actions/upload-pages-artifact@v3

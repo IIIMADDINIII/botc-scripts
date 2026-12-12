@@ -12,9 +12,43 @@ import build
 
 
 class BuildTests(unittest.TestCase):
+    def test_role_catalogue_cache_is_refreshed_and_used_on_download_failure(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(build, "ROOT", Path(directory)), \
+             patch.object(build, "fetch") as fetch:
+            cache = Path(directory) / "role-catalogue.json"
+            data = b'[{"id": "washerwoman", "name": "Washerwoman"}]'
+            fetch.return_value = data
+            expected = build.load_roles()
+            self.assertEqual(cache.read_bytes(), data)
+            for failure in (TimeoutError("timed out"), b"invalid JSON", b'{"error": "unavailable"}'):
+                fetch.side_effect = failure if isinstance(failure, Exception) else None
+                fetch.return_value = failure
+                with self.subTest(failure=failure), self.assertLogs("build", level="WARNING") as logs:
+                    self.assertEqual(build.load_roles(), expected)
+                self.assertIn("using stale cached version", "\n".join(logs.output))
+                self.assertEqual(cache.read_bytes(), data)
+            fetch.side_effect = None
+            fetch.return_value = b'[{"id": "washerwoman", "name": "Updated"}]'
+            self.assertEqual(build.load_roles()["washerwoman"]["name"], "Updated")
+            self.assertEqual(cache.read_bytes(), fetch.return_value)
+
+    def test_role_catalogue_failure_without_usable_cache_fails(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(build, "ROOT", Path(directory)), \
+             patch.object(build, "fetch", side_effect=TimeoutError("timed out")):
+            with self.assertRaises(TimeoutError):
+                build.load_roles()
+            cache = Path(directory) / "role-catalogue.json"
+            cache.write_bytes(b"invalid JSON")
+            with self.assertLogs("build", level="WARNING"), self.assertRaises(ValueError):
+                build.load_roles()
+            self.assertEqual(cache.read_bytes(), b"invalid JSON")
+
     def test_build_archives_images_and_resolves_roles(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
             scripts = root / "scripts" / "Grün"
             scripts.mkdir(parents=True)
             url = "https://example.com/image.png"
@@ -34,7 +68,8 @@ class BuildTests(unittest.TestCase):
             def fetch(url, limit, image=False):
                 return (svg if url == svg_url else png) if image else json.dumps(roles).encode()
 
-            with patch.object(build, "SCRIPTS", root / "scripts"), \
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", root / "scripts"), \
                  patch.object(build, "ARCHIVE", root / "archive"), \
                  patch.object(build, "DIST", root / "dist"), \
                  patch.object(build, "fetch", side_effect=fetch) as mocked_fetch, \
@@ -57,9 +92,13 @@ class BuildTests(unittest.TestCase):
                 self.assertTrue(background.endswith(".svg"))
                 self.assertEqual((root / "dist" / "image-archive" / background.rsplit("/", 1)[-1]).read_bytes(), svg)
                 self.assertEqual(mocked_fetch.call_count, 3)
+                mocked_fetch.side_effect = TimeoutError("Role catalogue download timed out")
                 with self.assertLogs("build", level="INFO") as logs:
                     build.build()
                 self.assertIn("Using archived image: example.com/background.svg", "\n".join(logs.output))
+                self.assertIn("using stale cached version", "\n".join(logs.output))
+                result = json.loads((root / "dist" / "catalogue.json").read_text())[0]
+                self.assertEqual(result["characters"][0]["ability"], "Knows a role.")
                 self.assertEqual(mocked_fetch.call_count, 4)
 
     def test_cli_logs_download_and_full_chained_traceback(self):

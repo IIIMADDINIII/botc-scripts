@@ -31,7 +31,10 @@ repository and are not part of the archive.
 ## Build and deploy
 
 Run `python3 build.py` with Python 3. The build downloads the official role
-catalogue when scripts are present. It logs progress, including script names
+catalogue when scripts are present and saves it to `role-catalogue.json`.
+If downloading fails, it uses the last successfully downloaded catalogue and
+logs a warning that the cached version is stale. Without a usable cache, the
+build fails. It logs progress, including script names
 and image hosts and paths (without query strings), and prints a full traceback
 if it fails. For local preview, run
 `python3 -m http.server 8000 --directory dist` and visit
@@ -41,7 +44,8 @@ this is used for image URLs in copied JSON.
 
 In repository settings, enable Pages with **GitHub Actions** as the source.
 Run **Build and deploy Pages** from the Actions tab after adding scripts. It
-builds the default branch and archives new images there even if the build fails.
+builds the default branch and preserves new images and the downloaded role
+catalogue there even if the build fails.
 Deployment only runs after a successful build. Rerunning a failed build reuses
 the preserved images and tries downloading the missing ones again.
 Branch protection must permit the workflow to commit its archive changes.
