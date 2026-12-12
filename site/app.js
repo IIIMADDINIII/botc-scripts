@@ -1,5 +1,5 @@
 const catalogue = fetch("catalogue.json").then(response => {
-  if (!response.ok) throw new Error("Could not load the script catalogue.");
+  if (!response.ok) throw new Error("Die Skriptbibliothek konnte nicht geladen werden.");
   return response.json();
 });
 
@@ -10,17 +10,63 @@ function element(tag, text, className) {
   return node;
 }
 
-function copyButton(script) {
-  const button = element("button", "Copy JSON", "copy");
+function defaultVersion(script) {
+  const numeric = script.versions.filter(item => /^\d+(?:\.\d+){0,2}$/.test(item.version));
+  numeric.sort((a, b) => {
+    const left = a.version.split(".").map(BigInt);
+    const right = b.version.split(".").map(BigInt);
+    for (let i = 0; i < 3; i++) {
+      const x = left[i] ?? 0n;
+      const y = right[i] ?? 0n;
+      if (x !== y) return x > y ? -1 : 1;
+    }
+    return 0;
+  });
+  return numeric[0] || script.versions[0];
+}
+
+function savedVersion(script) {
+  try {
+    const saved = localStorage.getItem(`script-version:${script.id}`);
+    return script.versions.find(item => item.version === saved);
+  } catch (error) {
+    console.warn("Die gespeicherte Version konnte nicht gelesen werden.", error);
+  }
+}
+
+function rememberVersion(script, version) {
+  try {
+    localStorage.setItem(`script-version:${script.id}`, version);
+  } catch (error) {
+    console.warn("Die gewählte Version konnte nicht gespeichert werden.", error);
+  }
+}
+
+function versionSelect(script, selected, onChange) {
+  const select = element("select", null, "version-select");
+  select.setAttribute("aria-label", `Version von ${script.name}`);
+  for (const version of script.versions) {
+    select.append(new Option(version.version, version.version));
+  }
+  select.value = selected.version;
+  select.addEventListener("change", () => {
+    rememberVersion(script, select.value);
+    onChange(script.versions.find(item => item.version === select.value));
+  });
+  return select;
+}
+
+function copyButton(version) {
+  const button = element("button", "JSON kopieren", "copy");
   button.type = "button";
   button.addEventListener("click", async () => {
     try {
-      await navigator.clipboard.writeText(JSON.stringify(script.json, null, 2));
-      button.textContent = "Copied!";
+      await navigator.clipboard.writeText(JSON.stringify(version.json, null, 2));
+      button.textContent = "Kopiert!";
     } catch {
-      button.textContent = "Copy failed";
+      button.textContent = "Kopieren fehlgeschlagen";
     }
-    setTimeout(() => { button.textContent = "Copy JSON"; }, 2500);
+    setTimeout(() => { button.textContent = "JSON kopieren"; }, 2500);
   });
   return button;
 }
@@ -31,52 +77,67 @@ function label(text, control) {
   return wrapper;
 }
 
+function badges(script) {
+  const container = element("div", null, "badges");
+  for (const tag of script.tags) container.append(element("span", tag, "badge"));
+  return container;
+}
+
 class ScriptLibrary extends HTMLElement {
   async connectedCallback() {
     try {
       const scripts = await catalogue;
+      const selected = new Map(scripts.map(script => [script.id, savedVersion(script) || defaultVersion(script)]));
       const search = element("input");
       search.type = "search";
-      search.placeholder = "Name, version, or author";
-      const difficulty = element("select");
-      difficulty.append(new Option("All difficulties", ""));
-      for (const value of ["Junior", "Grün", "Gelb", "Rot", "Homebrew", "changed rules", "playtest", "Uncategorized"]) {
-        difficulty.append(new Option(value, value));
-      }
+      search.placeholder = "Name, Version oder Autor";
+      const tag = element("select");
+      tag.append(new Option("Alle Tags", ""));
+      [...new Set(scripts.flatMap(script => script.tags))].sort((a, b) => a.localeCompare(b, "de"))
+        .forEach(value => tag.append(new Option(value, value)));
       const role = element("select");
-      role.append(new Option("All roles", ""));
+      role.append(new Option("Alle Rollen", ""));
       const names = new Map();
-      scripts.flatMap(script => script.characters).forEach(character => {
+      scripts.flatMap(script => script.versions.flatMap(version => version.characters)).forEach(character => {
         const id = character.id || character.name;
         if (id) names.set(id, character.name || id);
       });
-      [...names].sort((a, b) => a[1].localeCompare(b[1])).forEach(([id, name]) => role.append(new Option(name, id)));
+      [...names].sort((a, b) => a[1].localeCompare(b[1], "de"))
+        .forEach(([id, name]) => role.append(new Option(name, id)));
       const filters = element("div", null, "filters");
-      filters.append(label("Search", search), label("Difficulty", difficulty), label("Included role", role));
+      filters.append(label("Suche", search), label("Tag", tag), label("Enthaltene Rolle", role));
       const count = element("p", null, "result-count");
       count.setAttribute("aria-live", "polite");
       const list = element("div", null, "script-list");
       this.append(filters, count, list);
       const render = () => {
         const query = search.value.trim().toLocaleLowerCase();
-        const matches = scripts.filter(script =>
-          [script.name, script.version, script.author].some(value => String(value).toLocaleLowerCase().includes(query)) &&
-          (!difficulty.value || script.difficulty === difficulty.value) &&
-          (!role.value || script.characters.some(character => (character.id || character.name) === role.value)));
-        count.textContent = `${matches.length} ${matches.length === 1 ? "script" : "scripts"} found`;
+        const matches = scripts.filter(script => {
+          const version = selected.get(script.id);
+          return [script.name, version.version, version.author].some(value => String(value).toLocaleLowerCase().includes(query)) &&
+            (!tag.value || script.tags.includes(tag.value)) &&
+            (!role.value || version.characters.some(character => (character.id || character.name) === role.value));
+        });
+        count.textContent = `${matches.length} ${matches.length === 1 ? "Skript gefunden" : "Skripte gefunden"}`;
         list.replaceChildren();
-        if (!matches.length) list.append(element("p", scripts.length ? "No scripts match your filters." : "No scripts have been added yet.", "empty"));
+        if (!matches.length) list.append(element("p", scripts.length ? "Keine Skripte entsprechen den Filtern." : "Es wurden noch keine Skripte hinzugefügt.", "empty"));
         for (const script of matches) {
+          const version = selected.get(script.id);
           const card = element("article", null, "script-card");
-          const link = element("a", null, "card-link");
-          link.href = `script.html?id=${encodeURIComponent(script.id)}`;
-          link.append(element("span", script.difficulty, "badge"), element("h2", script.name),
-            element("p", `Version ${script.version} · ${script.author}`, "muted"));
-          card.append(link, copyButton(script));
+          const content = element("div", null, "card-content");
+          const heading = element("div", null, "card-heading");
+          const link = element("a", script.name, "card-link");
+          link.href = `script.html?id=${encodeURIComponent(script.id)}&version=${encodeURIComponent(version.version)}`;
+          heading.append(versionSelect(script, version, next => {
+            selected.set(script.id, next);
+            render();
+          }), element("span", version.author), element("span", "von", "muted"), link);
+          content.append(badges(script), heading);
+          card.append(content, copyButton(version));
           list.append(card);
         }
       };
-      [search, difficulty, role].forEach(input => input.addEventListener("input", render));
+      [search, tag, role].forEach(input => input.addEventListener("input", render));
       render();
     } catch (error) {
       this.textContent = error.message;
@@ -87,65 +148,79 @@ class ScriptLibrary extends HTMLElement {
 class ScriptSheet extends HTMLElement {
   async connectedCallback() {
     try {
-      const id = new URLSearchParams(location.search).get("id");
-      const script = (await catalogue).find(item => item.id === id);
+      const params = new URLSearchParams(location.search);
+      const script = (await catalogue).find(item => item.id === params.get("id"));
       if (!script) {
-        this.append(element("p", "Script not found. Return to the library to choose a script."));
+        this.append(element("p", "Skript nicht gefunden. Bitte wähle ein Skript aus der Bibliothek."));
         return;
       }
-      document.title = `${script.name} | Clocktower Scripts`;
-      const toolbar = element("div", null, "sheet-toolbar");
-      toolbar.append(element("span", script.difficulty, "badge"), copyButton(script));
-      const sheet = element("article", null, "sheet");
-      const heading = element("div", null, "sheet-heading");
-      const logoImage = Array.isArray(script.meta.logo) ? script.meta.logo[0] : script.meta.logo;
-      if (logoImage) {
-        const logo = element("img", null, "logo");
-        logo.src = logoImage;
-        logo.alt = "";
-        heading.append(logo);
-      }
-      heading.append(element("h2", script.name), element("p", `Version ${script.version} · ${script.author}`, "muted"));
-      sheet.append(heading);
-      const groups = new Map();
-      for (const character of script.characters) {
-        const team = character.team || "other";
-        if (!groups.has(team)) groups.set(team, []);
-        groups.get(team).push(character);
-      }
-      const order = ["townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "loric", "other"];
-      for (const team of [...groups.keys()].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)))) {
-        const section = element("section", null, "team");
-        section.append(element("h3", team));
-        for (const character of groups.get(team)) {
-          const row = element("div", null, "character");
-          const image = Array.isArray(character.image) ? character.image[0] : character.image;
-          if (image) {
-            const icon = element("img", null, "character-icon");
-            icon.src = image;
-            icon.alt = "";
-            icon.loading = "lazy";
-            row.append(icon);
-          } else {
-            row.append(element("span", "✦", "character-placeholder"));
-          }
-          const description = element("div");
-          description.append(element("h4", character.name || character.id || "Unknown character"),
-            element("p", character.ability || "Character details unavailable."));
-          row.append(description);
-          section.append(row);
+      let version = script.versions.find(item => item.version === params.get("version")) || savedVersion(script) || defaultVersion(script);
+      document.title = `${script.name} | Clocktower-Skripte`;
+      const render = () => {
+        this.replaceChildren();
+        const toolbar = element("div", null, "sheet-toolbar");
+        toolbar.append(badges(script), copyButton(version));
+        const sheet = element("article", null, "sheet");
+        const heading = element("div", null, "sheet-heading");
+        const logoImage = Array.isArray(version.meta.logo) ? version.meta.logo[0] : version.meta.logo;
+        if (logoImage) {
+          const logo = element("img", null, "logo");
+          logo.src = logoImage;
+          logo.alt = "";
+          heading.append(logo);
         }
-        sheet.append(section);
-      }
-      if (Array.isArray(script.meta.bootlegger) && script.meta.bootlegger.length) {
-        const section = element("section", null, "team");
-        section.append(element("h3", "Special rules"));
-        const list = element("ul");
-        script.meta.bootlegger.forEach(rule => list.append(element("li", rule)));
-        section.append(list);
-        sheet.append(section);
-      }
-      this.append(toolbar, sheet);
+        const title = element("div", null, "sheet-title");
+        title.append(versionSelect(script, version, next => {
+          version = next;
+          params.set("version", version.version);
+          history.replaceState(null, "", `${location.pathname}?${params}`);
+          render();
+        }), element("span", version.author), element("span", "von", "muted"), element("h2", script.name));
+        heading.append(title);
+        sheet.append(heading);
+        const groups = new Map();
+        for (const character of version.characters) {
+          const team = character.team || "other";
+          if (!groups.has(team)) groups.set(team, []);
+          groups.get(team).push(character);
+        }
+        const teamNames = {townsfolk: "Dorfbewohner", outsider: "Außenseiter", minion: "Schergen",
+          demon: "Dämonen", traveller: "Reisende", fabled: "Fabelwesen", loric: "Legenden", other: "Sonstige"};
+        const order = Object.keys(teamNames);
+        for (const team of [...groups.keys()].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)))) {
+          const section = element("section", null, "team");
+          section.append(element("h3", teamNames[team] || team));
+          for (const character of groups.get(team)) {
+            const row = element("div", null, "character");
+            const image = Array.isArray(character.image) ? character.image[0] : character.image;
+            if (image) {
+              const icon = element("img", null, "character-icon");
+              icon.src = image;
+              icon.alt = "";
+              icon.loading = "lazy";
+              row.append(icon);
+            } else {
+              row.append(element("span", "✦", "character-placeholder"));
+            }
+            const description = element("div");
+            description.append(element("h4", character.name || character.id || "Unbekannte Rolle"),
+              element("p", character.ability || "Keine Rollenbeschreibung verfügbar."));
+            row.append(description);
+            section.append(row);
+          }
+          sheet.append(section);
+        }
+        if (Array.isArray(version.meta.bootlegger) && version.meta.bootlegger.length) {
+          const section = element("section", null, "team");
+          section.append(element("h3", "Sonderregeln"));
+          const list = element("ul");
+          version.meta.bootlegger.forEach(rule => list.append(element("li", rule)));
+          section.append(list);
+          sheet.append(section);
+        }
+        this.append(toolbar, sheet);
+      };
+      render();
     } catch (error) {
       this.textContent = error.message;
     }

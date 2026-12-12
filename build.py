@@ -21,7 +21,6 @@ SCRIPTS = ROOT / "scripts"
 ARCHIVE = ROOT / "image-archive"
 DIST = ROOT / "dist"
 ROLES_URL = "https://raw.githubusercontent.com/ThePandemoniumInstitute/botc-release/main/resources/data/roles.json"
-DIFFICULTIES = ("Junior", "Grün", "Gelb", "Rot", "Homebrew", "changed rules", "playtest")
 logger = logging.getLogger(__name__)
 
 
@@ -158,21 +157,24 @@ def build():
     roles = {}
     if paths:
         roles = load_roles()
-    catalogue = []
+    catalogue = {}
     image_errors = []
     for index, path in enumerate(paths, 1):
         logger.info("Processing script %d/%d: scripts/%s", index, len(paths), path.relative_to(SCRIPTS))
         try:
+            relative = path.relative_to(SCRIPTS)
+            if len(relative.parts) != 2:
+                raise ValueError("Expected scripts/<script name> [tag]/<version>.json")
+            folder = relative.parent.name
+            name = re.sub(r"\[[^\[\]]+\]", "", folder).strip()
+            tags = [tag.strip() for tag in re.findall(r"\[([^\[\]]+)\]", folder)]
+            if not name or any(not tag for tag in tags) or "[" in name or "]" in name:
+                raise ValueError("Invalid script folder name or tags")
             script = json.loads(path.read_text(encoding="utf-8-sig"))
             if not isinstance(script, list):
                 raise ValueError("Expected a JSON array")
             image_errors.extend(archive_script_images(script, base_url, Path("scripts") / path.relative_to(SCRIPTS)))
             meta = next((item for item in script if isinstance(item, dict) and item.get("id") == "_meta"), {})
-            difficulty = str(meta.get("difficulty", ""))
-            if not difficulty:
-                difficulty = next((part for part in path.relative_to(SCRIPTS).parts[:-1]
-                                   if part.casefold() in {d.casefold() for d in DIFFICULTIES}), "")
-            difficulty = next((d for d in DIFFICULTIES if d.casefold() == difficulty.casefold()), "Uncategorized")
             characters = []
             for item in script:
                 if isinstance(item, str):
@@ -187,18 +189,22 @@ def build():
                     role["image"] = ("https://raw.githubusercontent.com/ThePandemoniumInstitute/"
                                      f"botc-release/main/resources/characters/{quote(role['edition'])}/{quote(role['id'])}_{alignment}.webp")
                 characters.append(role)
-            key = hashlib.sha256(path.relative_to(SCRIPTS).as_posix().encode()).hexdigest()[:20]
-            catalogue.append({
-                "id": key, "name": meta.get("name") or path.stem,
-                "author": meta.get("author") or "Unknown",
-                "version": str(meta.get("version") or "—"), "difficulty": difficulty,
+            key = hashlib.sha256(name.encode()).hexdigest()[:20]
+            if any(existing["id"] == key for other, existing in catalogue.items() if other != folder):
+                raise ValueError(f"Multiple folders have the script name {name!r}")
+            group = catalogue.setdefault(folder, {
+                "id": key, "name": name, "tags": tags, "versions": [],
+            })
+            group["versions"].append({
+                "author": meta.get("author") or "Unbekannt",
+                "version": path.stem,
                 "characters": characters, "meta": meta, "json": script,
             })
         except Exception as error:
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
     if image_errors:
         raise ValueError(f"{len(image_errors)} image(s) could not be archived:\n" + "\n".join(image_errors))
-    catalogue.sort(key=lambda item: str(item["name"]).casefold())
+    catalogue = sorted(catalogue.values(), key=lambda item: item["name"].casefold())
     logger.info("Writing catalogue and copying archived images")
     (DIST / "catalogue.json").write_text(json.dumps(catalogue, ensure_ascii=False), encoding="utf-8")
     shutil.copytree(ARCHIVE, DIST / "image-archive")

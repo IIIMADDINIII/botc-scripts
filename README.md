@@ -4,14 +4,27 @@ A static, framework-free library for Blood on the Clocktower scripts.
 
 ## Add scripts
 
-Put script-tool JSON arrays in `scripts/`, including subdirectories. Standard
-`_meta` fields `name` and `author` are shown in the library. Optionally add
-`version` and `difficulty` to `_meta`; alternatively, put the file in a
-directory named `Junior`, `Grün`, `Gelb`, `Rot`, `Homebrew`, `changed rules`,
-or `playtest`. The metadata difficulty takes precedence. Scripts without a
-recognized difficulty are shown as Uncategorized. Filenames are used when
-there is no script name. Both official character IDs and full custom character
-objects are supported.
+Put each script in its own folder directly under `scripts/`, with one
+script-tool JSON array per version. For example:
+
+```text
+scripts/
+  My Script [Grün] [Homebrew]/
+    1.0.json
+    1.1.json
+    beta.json
+```
+
+The folder supplies the script name and any number of optional `[tags]`; script
+names must be unique even when tags differ. Each filename (without `.json`)
+supplies its version, regardless of `_meta.version`. The `_meta.author` of the
+selected version is displayed. The largest numeric version in `X`, `X.Y`, or
+`X.Y.Z` format is selected by default, comparing components numerically and
+treating missing components as zero. Other versions remain selectable; if no
+version is numeric, the first filename in sorted order is selected. Manual
+selections are saved in the browser's local storage. Both official character
+IDs and full custom character objects are supported. Script names, character
+details, tags, and other supplied data are displayed as authored.
 
 External character `image` URLs (including arrays), and `_meta` `logo` and
 `background` URLs, are downloaded into `image-archive/`. The copied JSON points
