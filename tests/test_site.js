@@ -10,6 +10,7 @@ class Node {
     this.listeners = {};
     this.value = "";
     this.textContent = "";
+    this.style = {setProperty: (name, value) => { this.style[name] = value; }};
   }
   append(...nodes) { this.children.push(...nodes); }
   replaceChildren(...nodes) { this.children = nodes; }
@@ -30,11 +31,11 @@ function all(node, predicate) {
   return [node, ...node.children.flatMap(child => all(child, predicate))].filter(predicate);
 }
 
-function setup(scripts, storage = new Map(), query = "") {
+function setup(scripts, storage = new Map(), query = "", tags = {}) {
   const classes = {};
   const clipboard = [];
   const context = {
-    fetch: async () => ({ok: true, json: async () => scripts}),
+    fetch: async path => ({ok: true, json: async () => path === "tags.json" ? tags : scripts}),
     HTMLElement: Node,
     document: {createElement: tag => new Node(tag), title: ""},
     customElements: {define: (name, value) => { classes[name] = value; }},
@@ -73,7 +74,10 @@ test("groups versions, chooses the largest numeric version and persists manual s
   let select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1.10");
   assert.equal(find(library, node => node.className === "card-link").href, "script.html?id=example&version=1.10");
-  assert.equal(find(library, node => node.className === "card-heading").children[1].textContent, "Neu");
+  const heading = find(library, node => node.className === "card-heading");
+  assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Neu"]);
+  assert.equal(heading.children[3].children[0].textContent, "v");
+  assert.deepEqual(select.children.map(option => option.value), ["1.10", "1.9", "beta", "1.10.0.1"]);
   select.value = "beta";
   select.dispatch("change");
   assert.equal(storage.get("script-version:example"), "beta");
@@ -96,6 +100,10 @@ test("sheet links select the requested version and changes update storage and co
   await sheet.connectedCallback();
   let select = find(sheet, node => node.className === "version-select");
   assert.equal(select.value, "1.9");
+  const title = find(sheet, node => node.className === "sheet-title");
+  assert.deepEqual(title.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Alt"]);
+  assert.equal(title.children[3].children[0].textContent, "v");
+  assert.deepEqual(select.children.map(option => option.value), ["1.10", "1.9", "beta", "1.10.0.1"]);
   assert.ok(find(sheet, node => node.tag === "h4" && node.textContent === "old"));
   select.value = "1.10";
   select.dispatch("change");
@@ -104,6 +112,36 @@ test("sheet links select the requested version and changes update storage and co
   assert.ok(find(sheet, node => node.tag === "h4" && node.textContent === "new"));
   await find(sheet, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], ["1.10"]);
+});
+
+test("tag mappings apply in both views and filters while unmapped tags stay white", async () => {
+  const tags = {"Grün": {label: "🍏Grün", color: "#65b96e"}};
+  const {classes} = setup([script], new Map(), "?id=example", tags);
+  for (const name of ["script-library", "script-sheet"]) {
+    const view = new classes[name]();
+    await view.connectedCallback();
+    const badges = all(view, node => node.className === "badge");
+    assert.equal(badges[0].textContent, "🍏Grün");
+    assert.equal(badges[0].style["--tag-color"], "#65b96e");
+    assert.equal(badges[1].textContent, "Test");
+    assert.equal(badges[1].style["--tag-color"], "#fff");
+    const title = find(view, node => node.className === (name === "script-library" ? "card-content" : "sheet-heading"));
+    assert.equal(title.children[1].className, "badges");
+    if (name === "script-library") {
+      const option = find(view, node => node.tag === "option" && node.value === "Grün");
+      assert.equal(option.textContent, "🍏Grün");
+    }
+  }
+});
+
+test("numeric versions sort by components with missing components treated as zero", async () => {
+  const numbers = {...script, versions: ["2.0.1", "10", "2.1", "2", "1.99.99"].map(v => version(v, "A"))};
+  const {classes} = setup([numbers]);
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const select = find(library, node => node.className === "version-select");
+  assert.deepEqual(select.children.map(option => option.value), ["10", "2.1", "2.0.1", "2", "1.99.99"]);
+  assert.equal(select.value, "10");
 });
 
 test("non-numeric versions remain selectable, and tags and roles filter the selected version", async () => {

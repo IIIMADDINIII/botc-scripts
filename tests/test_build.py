@@ -12,6 +12,32 @@ import build
 
 
 class BuildTests(unittest.TestCase):
+    def test_inferred_icons_only_use_alignment_for_aligned_teams(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            scripts = root / "scripts" / "Example"
+            scripts.mkdir(parents=True)
+            teams = ("townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "loric")
+            roles = {team: {"id": team, "team": team, "edition": "test"} for team in teams}
+            custom_image = "https://example.com/custom.webp"
+            roles["custom"] = {"id": "custom", "team": "fabled", "edition": "test", "image": custom_image}
+            (scripts / "1.json").write_text(json.dumps([*teams, "custom"]), encoding="utf-8")
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", root / "scripts"), \
+                 patch.object(build, "ARCHIVE", root / "archive"), \
+                 patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "load_roles", return_value=roles):
+                build.build()
+            catalogue = json.loads((root / "dist" / "catalogue.json").read_text())
+            images = {role["id"]: role["image"] for role in catalogue[0]["versions"][0]["characters"]}
+            for team, suffix in zip(teams, ("_g", "_g", "_e", "_e", "", "", "")):
+                with self.subTest(team=team):
+                    self.assertTrue(images[team].endswith(f"/test/{team}{suffix}.webp"))
+            self.assertEqual(images["custom"], custom_image)
+            self.assertEqual(json.loads((root / "dist" / "tags.json").read_text()),
+                             json.loads((root / "site" / "tags.json").read_text()))
+
     def test_build_groups_versions_by_folder_and_uses_filenames(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
@@ -134,7 +160,7 @@ class BuildTests(unittest.TestCase):
             root = Path(directory)
             (root / "scripts" / "example").mkdir(parents=True)
             (root / "site").mkdir()
-            for name in ("index.html", "script.html", "app.js", "style.css"):
+            for name in ("index.html", "script.html", "app.js", "style.css", "tags.json"):
                 (root / "site" / name).write_text("", encoding="utf-8")
             (root / "scripts" / "example" / "1.json").write_text(json.dumps([
                 {"id": "_meta", "background": "https://example.com/image.svg?token=secret"}

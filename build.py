@@ -149,7 +149,7 @@ def build():
     ARCHIVE.mkdir(exist_ok=True)
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir()
-    for name in ("index.html", "script.html", "app.js", "style.css"):
+    for name in ("index.html", "script.html", "app.js", "style.css", "tags.json"):
         shutil.copy(ROOT / "site" / name, DIST / name)
 
     paths = sorted(SCRIPTS.rglob("*.json")) if SCRIPTS.exists() else []
@@ -185,9 +185,11 @@ def build():
                     continue
                 role = dict(role)
                 if not role.get("image") and role.get("edition") and role.get("id") in roles:
-                    alignment = "e" if role.get("team") in ("minion", "demon") else "g"
+                    team = role.get("team")
+                    suffix = "" if team in ("fabled", "loric", "traveller") else (
+                        "_e" if team in ("minion", "demon") else "_g")
                     role["image"] = ("https://raw.githubusercontent.com/ThePandemoniumInstitute/"
-                                     f"botc-release/main/resources/characters/{quote(role['edition'])}/{quote(role['id'])}_{alignment}.webp")
+                                     f"botc-release/main/resources/characters/{quote(role['edition'])}/{quote(role['id'])}{suffix}.webp")
                 characters.append(role)
             key = hashlib.sha256(name.encode()).hexdigest()[:20]
             if any(existing["id"] == key for other, existing in catalogue.items() if other != folder):

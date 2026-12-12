@@ -1,7 +1,8 @@
-const catalogue = fetch("catalogue.json").then(response => {
-  if (!response.ok) throw new Error("Die Skriptbibliothek konnte nicht geladen werden.");
+const libraryData = Promise.all(["catalogue.json", "tags.json"].map(async path => {
+  const response = await fetch(path);
+  if (!response.ok) throw new Error(`Die Datei ${path} konnte nicht geladen werden.`);
   return response.json();
-});
+}));
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -10,9 +11,16 @@ function element(tag, text, className) {
   return node;
 }
 
-function defaultVersion(script) {
-  const numeric = script.versions.filter(item => /^\d+(?:\.\d+){0,2}$/.test(item.version));
-  numeric.sort((a, b) => {
+function isNumericVersion(version) {
+  return /^\d+(?:\.\d+){0,2}$/.test(version);
+}
+
+function sortedVersions(script) {
+  return [...script.versions].sort((a, b) => {
+    const aNumeric = isNumericVersion(a.version);
+    const bNumeric = isNumericVersion(b.version);
+    if (aNumeric !== bNumeric) return aNumeric ? -1 : 1;
+    if (!aNumeric) return b.version.localeCompare(a.version, "de", {numeric: true});
     const left = a.version.split(".").map(BigInt);
     const right = b.version.split(".").map(BigInt);
     for (let i = 0; i < 3; i++) {
@@ -22,7 +30,10 @@ function defaultVersion(script) {
     }
     return 0;
   });
-  return numeric[0] || script.versions[0];
+}
+
+function defaultVersion(script) {
+  return sortedVersions(script).find(item => isNumericVersion(item.version)) || script.versions[0];
 }
 
 function savedVersion(script) {
@@ -45,7 +56,7 @@ function rememberVersion(script, version) {
 function versionSelect(script, selected, onChange) {
   const select = element("select", null, "version-select");
   select.setAttribute("aria-label", `Version von ${script.name}`);
-  for (const version of script.versions) {
+  for (const version of sortedVersions(script)) {
     select.append(new Option(version.version, version.version));
   }
   select.value = selected.version;
@@ -53,7 +64,9 @@ function versionSelect(script, selected, onChange) {
     rememberVersion(script, select.value);
     onChange(script.versions.find(item => item.version === select.value));
   });
-  return select;
+  const wrapper = element("span", null, "version-control");
+  wrapper.append(element("span", "v"), select);
+  return wrapper;
 }
 
 function copyButton(version) {
@@ -77,16 +90,25 @@ function label(text, control) {
   return wrapper;
 }
 
-function badges(script) {
+function tagLabel(tag, config) {
+  return Object.hasOwn(config, tag) ? config[tag].label || tag : tag;
+}
+
+function badges(script, config) {
   const container = element("div", null, "badges");
-  for (const tag of script.tags) container.append(element("span", tag, "badge"));
+  for (const tag of script.tags) {
+    const badge = element("span", tagLabel(tag, config), "badge");
+    const color = Object.hasOwn(config, tag) && config[tag].color;
+    badge.style.setProperty("--tag-color", color || "#fff");
+    container.append(badge);
+  }
   return container;
 }
 
 class ScriptLibrary extends HTMLElement {
   async connectedCallback() {
     try {
-      const scripts = await catalogue;
+      const [scripts, tagConfig] = await libraryData;
       const selected = new Map(scripts.map(script => [script.id, savedVersion(script) || defaultVersion(script)]));
       const search = element("input");
       search.type = "search";
@@ -94,7 +116,7 @@ class ScriptLibrary extends HTMLElement {
       const tag = element("select");
       tag.append(new Option("Alle Tags", ""));
       [...new Set(scripts.flatMap(script => script.tags))].sort((a, b) => a.localeCompare(b, "de"))
-        .forEach(value => tag.append(new Option(value, value)));
+        .forEach(value => tag.append(new Option(tagLabel(value, tagConfig), value)));
       const role = element("select");
       role.append(new Option("Alle Rollen", ""));
       const names = new Map();
@@ -128,11 +150,12 @@ class ScriptLibrary extends HTMLElement {
           const heading = element("div", null, "card-heading");
           const link = element("a", script.name, "card-link");
           link.href = `script.html?id=${encodeURIComponent(script.id)}&version=${encodeURIComponent(version.version)}`;
-          heading.append(versionSelect(script, version, next => {
+          heading.append(link, element("span", "von", "muted"), element("span", version.author),
+            versionSelect(script, version, next => {
             selected.set(script.id, next);
             render();
-          }), element("span", version.author), element("span", "von", "muted"), link);
-          content.append(badges(script), heading);
+          }));
+          content.append(heading, badges(script, tagConfig));
           card.append(content, copyButton(version));
           list.append(card);
         }
@@ -149,7 +172,8 @@ class ScriptSheet extends HTMLElement {
   async connectedCallback() {
     try {
       const params = new URLSearchParams(location.search);
-      const script = (await catalogue).find(item => item.id === params.get("id"));
+      const [scripts, tagConfig] = await libraryData;
+      const script = scripts.find(item => item.id === params.get("id"));
       if (!script) {
         this.append(element("p", "Skript nicht gefunden. Bitte wähle ein Skript aus der Bibliothek."));
         return;
@@ -159,7 +183,7 @@ class ScriptSheet extends HTMLElement {
       const render = () => {
         this.replaceChildren();
         const toolbar = element("div", null, "sheet-toolbar");
-        toolbar.append(badges(script), copyButton(version));
+        toolbar.append(copyButton(version));
         const sheet = element("article", null, "sheet");
         const heading = element("div", null, "sheet-heading");
         const logoImage = Array.isArray(version.meta.logo) ? version.meta.logo[0] : version.meta.logo;
@@ -170,13 +194,14 @@ class ScriptSheet extends HTMLElement {
           heading.append(logo);
         }
         const title = element("div", null, "sheet-title");
-        title.append(versionSelect(script, version, next => {
+        title.append(element("h2", script.name), element("span", "von", "muted"), element("span", version.author),
+          versionSelect(script, version, next => {
           version = next;
           params.set("version", version.version);
           history.replaceState(null, "", `${location.pathname}?${params}`);
           render();
-        }), element("span", version.author), element("span", "von", "muted"), element("h2", script.name));
-        heading.append(title);
+        }));
+        heading.append(title, badges(script, tagConfig));
         sheet.append(heading);
         const groups = new Map();
         for (const character of version.characters) {

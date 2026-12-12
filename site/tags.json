@@ -1,0 +1,14 @@
+{
+  "Grün": {
+    "label": "🍏Grün",
+    "color": "#65b96e"
+  },
+  "Gelb": {
+    "label": "Gelb",
+    "color": "#e6c84f"
+  },
+  "Rot": {
+    "label": "Rot",
+    "color": "#e16b63"
+  }
+}

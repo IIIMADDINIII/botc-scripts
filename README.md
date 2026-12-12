@@ -24,7 +24,22 @@ treating missing components as zero. Other versions remain selectable; if no
 version is numeric, the first filename in sorted order is selected. Manual
 selections are saved in the browser's local storage. Both official character
 IDs and full custom character objects are supported. Script names, character
-details, tags, and other supplied data are displayed as authored.
+details, and other supplied data are displayed as authored. Version dropdowns
+list numeric versions newest-first, followed by other version names in descending
+natural order.
+
+### Tag appearance
+
+Edit `site/tags.json` to map folder tags to display labels and CSS border colors:
+
+```json
+{
+  "Grün": {"label": "🍏Grün", "color": "#65b96e"}
+}
+```
+
+Labels are used in both views and the tag filter; folder names and filter values
+remain unchanged. Unmapped tags retain their original text and have white borders.
 
 External character `image` URLs (including arrays), and `_meta` `logo` and
 `background` URLs, are downloaded into `image-archive/`. The copied JSON points
