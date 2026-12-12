@@ -109,6 +109,10 @@ function badges(script, config) {
 }
 
 class ScriptLibrary extends HTMLElement {
+  disconnectedCallback() {
+    if (this.onPopState) window.removeEventListener("popstate", this.onPopState);
+  }
+
   async connectedCallback() {
     try {
       const [scripts, tagConfig] = await libraryData;
@@ -164,8 +168,32 @@ class ScriptLibrary extends HTMLElement {
           list.append(card);
         }
       };
-      [search, tag, role].forEach(input => input.addEventListener("input", render));
-      render();
+      const controls = {search, tag, role};
+      const restoreFilters = () => {
+        const params = new URLSearchParams(location.search);
+        for (const [name, control] of Object.entries(controls)) {
+          control.value = params.get(name) || "";
+        }
+        render();
+      };
+      this.onPopState = restoreFilters;
+      window.addEventListener("popstate", this.onPopState);
+      for (const control of Object.values(controls)) {
+        control.addEventListener("input", () => {
+          const params = new URLSearchParams(location.search);
+          const changed = Object.entries(controls).some(([name, input]) => (params.get(name) || "") !== input.value);
+          if (changed) {
+            for (const [name, input] of Object.entries(controls)) {
+              if (input.value) params.set(name, input.value);
+              else params.delete(name);
+            }
+            const query = params.toString();
+            history.pushState(history.state, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
+          }
+          render();
+        });
+      }
+      restoreFilters();
     } catch (error) {
       this.textContent = error.message;
     }

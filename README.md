@@ -41,6 +41,9 @@ script; ambiguous links ask the visitor to choose a script from the library.
 Old version preferences are reused only when the script name is unambiguous.
 Clicking anywhere on a list card opens its selected version; the version
 selector and copy button remain independently usable.
+Search and tag/role filters are reflected in the library URL as `search`, `tag`
+and `role` parameters. Shared links restore them, and browser back/forward
+navigation restores previous filter states.
 
 ### Tag appearance
 

@@ -34,6 +34,22 @@ function all(node, predicate) {
 function setup(scripts, storage = new Map(), query = "", tags = {}) {
   const classes = {};
   const clipboard = [];
+  const listeners = new Map();
+  const entries = [new URL(`/script.html${query}`, "http://localhost")];
+  let position = 0;
+  const location = {search: entries[0].search, pathname: entries[0].pathname, hash: entries[0].hash};
+  const setLocation = url => {
+    location.search = url.search;
+    location.pathname = url.pathname;
+    location.hash = url.hash;
+  };
+  const window = {
+    addEventListener: (name, callback) => {
+      if (!listeners.has(name)) listeners.set(name, new Set());
+      listeners.get(name).add(callback);
+    },
+    removeEventListener: (name, callback) => listeners.get(name)?.delete(callback),
+  };
   const context = {
     fetch: async path => ({ok: true, json: async () => path === "tags.json" ? tags : scripts}),
     HTMLElement: Node,
@@ -47,8 +63,32 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
       setItem: (key, value) => storage.set(key, value),
     },
     navigator: {clipboard: {writeText: async text => clipboard.push(JSON.parse(text))}},
-    location: {search: query, pathname: "/script.html"},
-    history: {replaceState: (_state, _title, url) => { context.url = url; }},
+    location, window,
+    history: {
+      state: null,
+      replaceState: (_state, _title, url) => {
+        context.url = url;
+        entries[position] = new URL(url, entries[position]);
+        setLocation(entries[position]);
+      },
+      pushState: (_state, _title, url) => {
+        context.url = url;
+        entries.splice(position + 1);
+        entries.push(new URL(url, entries[position]));
+        position++;
+        setLocation(entries[position]);
+      },
+      back: () => {
+        if (position === 0) return;
+        setLocation(entries[--position]);
+        for (const listener of listeners.get("popstate") || []) listener();
+      },
+      forward: () => {
+        if (position === entries.length - 1) return;
+        setLocation(entries[++position]);
+        for (const listener of listeners.get("popstate") || []) listener();
+      },
+    },
     URLSearchParams, console, setTimeout: () => {},
   };
   vm.runInNewContext(fs.readFileSync("site/app.js", "utf8"), context);
@@ -312,4 +352,68 @@ test("non-numeric versions remain selectable, and tags and roles filter the sele
   role.value = "old";
   role.dispatch("input");
   assert.equal(all(library, node => node.className === "script-card").length, 0);
+});
+
+test("filter URLs restore search, tag and role through back and forward navigation", async () => {
+  const {classes, context} = setup([script], new Map(), "?extra=kept#section");
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const filters = find(library, node => node.className === "filters");
+  const search = filters.children[0].children[1];
+  const tag = filters.children[1].children[1];
+  const role = filters.children[2].children[1];
+  search.value = "Beispiel";
+  search.dispatch("input");
+  tag.value = "Grün";
+  tag.dispatch("input");
+  role.value = "new";
+  role.dispatch("input");
+  let params = new URLSearchParams(context.location.search);
+  assert.equal(params.get("search"), "Beispiel");
+  assert.equal(params.get("tag"), "Grün");
+  assert.equal(params.get("role"), "new");
+  assert.equal(params.get("extra"), "kept");
+  assert.equal(context.location.hash, "#section");
+  assert.equal(all(library, node => node.className === "script-card").length, 1);
+  role.value = "old";
+  role.dispatch("input");
+  assert.equal(all(library, node => node.className === "script-card").length, 0);
+  context.history.back();
+  assert.equal(role.value, "new");
+  assert.equal(all(library, node => node.className === "script-card").length, 1);
+  context.history.back();
+  assert.equal(role.value, "");
+  assert.equal(tag.value, "Grün");
+  context.history.back();
+  assert.equal(tag.value, "");
+  assert.equal(search.value, "Beispiel");
+  context.history.back();
+  assert.equal(search.value, "");
+  context.history.forward();
+  context.history.forward();
+  context.history.forward();
+  assert.deepEqual([search.value, tag.value, role.value], ["Beispiel", "Grün", "new"]);
+  tag.value = "";
+  tag.dispatch("input");
+  params = new URLSearchParams(context.location.search);
+  assert.equal(params.has("tag"), false);
+  assert.equal(params.get("role"), "new");
+  context.history.back();
+  assert.equal(tag.value, "Grün");
+  library.disconnectedCallback();
+  context.history.back();
+  assert.equal(role.value, "new");
+});
+
+test("library initializes filters and results from a shared URL", async () => {
+  const query = "?search=Ordnerautor&tag=Gr%C3%BCn&role=old";
+  const storage = new Map([["script-version:example", "1.9"]]);
+  const {classes, context} = setup([script], storage, query);
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const filters = find(library, node => node.className === "filters");
+  assert.deepEqual(filters.children.map(label => label.children[1].value), ["Ordnerautor", "Grün", "old"]);
+  assert.equal(all(library, node => node.className === "script-card").length, 1);
+  context.history.back();
+  assert.equal(context.location.search, query);
 });
