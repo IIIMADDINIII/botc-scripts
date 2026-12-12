@@ -1,0 +1,80 @@
+[
+  {
+    "id": "_meta",
+    "name": "Mad Tea Party",
+    "author": "Zuckereinhorn",
+    "isOfficial": false
+  },
+  {
+    "id": "artist"
+  },
+  {
+    "id": "cannibal"
+  },
+  {
+    "id": "chef"
+  },
+  {
+    "id": "empath"
+  },
+  {
+    "id": "flowergirl"
+  },
+  {
+    "id": "fool"
+  },
+  {
+    "id": "gossip"
+  },
+  {
+    "id": "juggler"
+  },
+  {
+    "id": "pacifist"
+  },
+  {
+    "id": "slayer"
+  },
+  {
+    "id": "tealady"
+  },
+  {
+    "id": "towncrier"
+  },
+  {
+    "id": "virgin"
+  },
+  {
+    "id": "butler"
+  },
+  {
+    "id": "drunk"
+  },
+  {
+    "id": "mutant"
+  },
+  {
+    "id": "recluse"
+  },
+  {
+    "id": "devilsadvocate"
+  },
+  {
+    "id": "goblin"
+  },
+  {
+    "id": "mezepheles"
+  },
+  {
+    "id": "poisoner"
+  },
+  {
+    "id": "witch"
+  },
+  {
+    "id": "imp"
+  },
+  {
+    "id": "pukka"
+  }
+]

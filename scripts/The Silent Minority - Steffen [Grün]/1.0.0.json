@@ -1,1 +1,30 @@
-[{"id":"_meta","author":"Steffen","name":"The Silent Minority"},"clockmaker","librarian","fortuneteller","towncrier","oracle","monk","savant","seamstress","philosopher","artist","slayer","juggler","ravenkeeper","drunk","recluse","sweetheart","klutz","godfather","poisoner","spy","witch","imp","fanggu"]
+[
+  {
+    "id": "_meta",
+    "author": "Steffen",
+    "name": "The Silent Minority"
+  },
+  "clockmaker",
+  "librarian",
+  "fortuneteller",
+  "towncrier",
+  "oracle",
+  "monk",
+  "savant",
+  "seamstress",
+  "philosopher",
+  "artist",
+  "slayer",
+  "juggler",
+  "ravenkeeper",
+  "drunk",
+  "recluse",
+  "sweetheart",
+  "klutz",
+  "godfather",
+  "poisoner",
+  "spy",
+  "witch",
+  "imp",
+  "fanggu"
+]

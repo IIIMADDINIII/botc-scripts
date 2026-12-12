@@ -4,11 +4,19 @@
     "color": "#65b96e"
   },
   "Gelb": {
-    "label": "Gelb",
+    "label": "🟡Gelb",
     "color": "#e6c84f"
   },
   "Rot": {
-    "label": "Rot",
+    "label": "🟥Rot",
     "color": "#e16b63"
+  },
+  "Homebrew": {
+    "label": "🛠️Homebrew",
+    "color": "#8b1e1e"
+  },
+  "Playtest": {
+    "label": "❓🎲❓Playtest",
+    "color": "#d8799e"
   }
 }

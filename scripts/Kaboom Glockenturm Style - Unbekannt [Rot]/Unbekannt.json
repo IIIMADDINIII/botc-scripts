@@ -1,8 +1,0 @@
-[{"logo":"https://i.imgur.com/VCVlIRu.png", "background": "https://i.postimg.cc/5yyQR1xr/Kaboom.png","name": "Kaboom Glockenturm Style","isOfficial":false,"id":"_meta"},
-{"id": "riot2","name": "Old Riot","edition": "exp","team": "demon",
-        "setup": true,
-        "ability": "Nominees die, but may nominate again immediately (count 3 to 0). [All Minions are Riot]",
-        "special":[{"name":"bag-duplicate","type":"selection"}],
-		"image": ["https://wiki.bloodontheclocktower.com/images/2/2d/Icon_riot.png", "https://wiki.bloodontheclocktower.com/images/2/2d/Icon_riot.png"]
-    },
-{"id":"amnesiac"},{"id":"alchemist"},{"id":"bountyhunter"},{"id":"cannibal"},{"id":"cultleader"},{"id":"gambler"},{"id":"gossip"},{"id":"lycanthrope"},{"id":"noble"},{"id":"poppygrower"},{"id":"slayer"},{"id":"snakecharmer"},{"id":"virgin"},{"id":"golem"},{"id":"klutz"},{"id":"moonchild"},{"id":"tinker"},{"id":"assassin"},{"id":"boomdandy"},{"id":"fearmonger"},{"id":"psychopath"},{"id":"alhadikhia"},{"id":"po"},{"id":"shabaloth"},{"id":"doomsayer"},{"id":"sentinel"},{"id":"stormcatcher"}]
