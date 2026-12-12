@@ -73,15 +73,16 @@ test("groups versions, chooses the largest numeric version and persists manual s
   assert.equal(all(library, node => node.className === "script-card").length, 1);
   let select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1.10");
-  assert.equal(find(library, node => node.className === "card-link").href, "script.html?id=example&version=1.10");
+  assert.equal(find(library, node => node.className === "card-link").href, "script.html?name=Beispiel&version=1.10");
   const heading = find(library, node => node.className === "card-heading");
   assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Neu"]);
   assert.equal(heading.children[3].children[0].textContent, "v");
+  assert.equal(heading.children[3].className, "version-control muted");
   assert.deepEqual(select.children.map(option => option.value), ["1.10", "1.9", "beta", "1.10.0.1"]);
   select.value = "beta";
   select.dispatch("change");
   assert.equal(storage.get("script-version:example"), "beta");
-  assert.equal(find(library, node => node.className === "card-link").href, "script.html?id=example&version=beta");
+  assert.equal(find(library, node => node.className === "card-link").href, "script.html?name=Beispiel&version=beta");
   await find(library, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], ["beta"]);
   const next = new (setup([script], storage).classes["script-library"])();
@@ -98,20 +99,79 @@ test("sheet links select the requested version and changes update storage and co
   const {classes, context, clipboard} = setup([script], storage, "?id=example&version=1.9");
   const sheet = new classes["script-sheet"]();
   await sheet.connectedCallback();
+  assert.equal(context.url, "/script.html?version=1.9&name=Beispiel");
+  assert.equal(sheet.children.length, 1);
+  assert.equal(sheet.children[0].className, "sheet");
+  const header = find(sheet, node => node.className === "sheet-header");
+  assert.ok(find(header.children[1], node => node.className === "copy"));
   let select = find(sheet, node => node.className === "version-select");
   assert.equal(select.value, "1.9");
   const title = find(sheet, node => node.className === "sheet-title");
   assert.deepEqual(title.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Alt"]);
   assert.equal(title.children[3].children[0].textContent, "v");
+  assert.equal(title.children[3].className, "version-control muted");
   assert.deepEqual(select.children.map(option => option.value), ["1.10", "1.9", "beta", "1.10.0.1"]);
   assert.ok(find(sheet, node => node.tag === "h4" && node.textContent === "old"));
   select.value = "1.10";
   select.dispatch("change");
   assert.equal(storage.get("script-version:example"), "1.10");
-  assert.equal(context.url, "/script.html?id=example&version=1.10");
+  assert.equal(context.url, "/script.html?version=1.10&name=Beispiel");
   assert.ok(find(sheet, node => node.tag === "h4" && node.textContent === "new"));
   await find(sheet, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], ["1.10"]);
+});
+
+test("list metadata stays on the latest version when older versions are selected", async () => {
+  const old = {...version("1", "Alter Autor"), meta: {name: "Alter Name"}};
+  const current = {...version("2", "Neuer Autor"), meta: {name: "Neuer Name"}};
+  const named = {...script, versions: [old, current]};
+  const storage = new Map([["script-version:example", "1"]]);
+  const {classes, clipboard} = setup([named], storage);
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const heading = find(library, node => node.className === "card-heading");
+  assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Neuer Name", "von", "Neuer Autor"]);
+  const select = find(library, node => node.className === "version-select");
+  assert.equal(select.value, "1");
+  assert.equal(find(library, node => node.className === "card-link").href, "script.html?name=Beispiel&version=1");
+  await find(library, node => node.className === "copy").dispatch("click");
+  assert.deepEqual(clipboard[0], ["1"]);
+  select.value = "2";
+  select.dispatch("change");
+  const search = find(library, node => node.type === "search");
+  for (const query of ["Neuer Name", "Neuer Autor"]) {
+    search.value = query;
+    search.dispatch("input");
+    assert.equal(all(library, node => node.className === "script-card").length, 1);
+  }
+  const next = new (setup([named], storage).classes["script-library"])();
+  await next.connectedCallback();
+  const nextSelect = find(next, node => node.className === "version-select");
+  nextSelect.value = "1";
+  nextSelect.dispatch("change");
+  assert.equal(find(next, node => node.className === "card-link").textContent, "Neuer Name");
+  assert.equal(find(next, node => node.className === "card-heading").children[2].textContent, "Neuer Autor");
+});
+
+test("script names with spaces, Unicode and URL delimiters round-trip in links", async () => {
+  const named = {...script, name: "Grüne Geschichten & Rätsel #1?"};
+  const librarySetup = setup([named]);
+  const library = new librarySetup.classes["script-library"]();
+  await library.connectedCallback();
+  const href = find(library, node => node.className === "card-link").href;
+  assert.equal(new URLSearchParams(href.split("?")[1]).get("name"), named.name);
+  assert.ok(!href.includes("id="));
+  const {classes, context} = setup([named], new Map(), href.slice(href.indexOf("?")));
+  const sheet = new classes["script-sheet"]();
+  await sheet.connectedCallback();
+  assert.equal(find(sheet, node => node.tag === "h2").textContent, named.name);
+  const select = find(sheet, node => node.className === "version-select");
+  select.value = "beta";
+  select.dispatch("change");
+  const params = new URLSearchParams(context.url.split("?")[1]);
+  assert.equal(params.get("name"), named.name);
+  assert.equal(params.get("version"), "beta");
+  assert.equal(params.has("id"), false);
 });
 
 test("tag mappings apply in both views and filters while unmapped tags stay white", async () => {

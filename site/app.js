@@ -64,7 +64,7 @@ function versionSelect(script, selected, onChange) {
     rememberVersion(script, select.value);
     onChange(script.versions.find(item => item.version === select.value));
   });
-  const wrapper = element("span", null, "version-control");
+  const wrapper = element("span", null, "version-control muted");
   wrapper.append(element("span", "v"), select);
   return wrapper;
 }
@@ -109,7 +109,8 @@ class ScriptLibrary extends HTMLElement {
   async connectedCallback() {
     try {
       const [scripts, tagConfig] = await libraryData;
-      const selected = new Map(scripts.map(script => [script.id, savedVersion(script) || defaultVersion(script)]));
+      const latest = new Map(scripts.map(script => [script.id, defaultVersion(script)]));
+      const selected = new Map(scripts.map(script => [script.id, savedVersion(script) || latest.get(script.id)]));
       const search = element("input");
       search.type = "search";
       search.placeholder = "Name, Version oder Autor";
@@ -136,7 +137,9 @@ class ScriptLibrary extends HTMLElement {
         const query = search.value.trim().toLocaleLowerCase();
         const matches = scripts.filter(script => {
           const version = selected.get(script.id);
-          return [script.name, version.version, version.author].some(value => String(value).toLocaleLowerCase().includes(query)) &&
+          const current = latest.get(script.id);
+          return [script.name, current.meta.name || script.name, version.version, current.author]
+            .some(value => String(value).toLocaleLowerCase().includes(query)) &&
             (!tag.value || script.tags.includes(tag.value)) &&
             (!role.value || version.characters.some(character => (character.id || character.name) === role.value));
         });
@@ -145,12 +148,13 @@ class ScriptLibrary extends HTMLElement {
         if (!matches.length) list.append(element("p", scripts.length ? "Keine Skripte entsprechen den Filtern." : "Es wurden noch keine Skripte hinzugefügt.", "empty"));
         for (const script of matches) {
           const version = selected.get(script.id);
+          const current = latest.get(script.id);
           const card = element("article", null, "script-card");
           const content = element("div", null, "card-content");
           const heading = element("div", null, "card-heading");
-          const link = element("a", script.name, "card-link");
-          link.href = `script.html?id=${encodeURIComponent(script.id)}&version=${encodeURIComponent(version.version)}`;
-          heading.append(link, element("span", "von", "muted"), element("span", version.author),
+          const link = element("a", current.meta.name || script.name, "card-link");
+          link.href = `script.html?name=${encodeURIComponent(script.name)}&version=${encodeURIComponent(version.version)}`;
+          heading.append(link, element("span", "von", "muted"), element("span", current.author),
             versionSelect(script, version, next => {
             selected.set(script.id, next);
             render();
@@ -173,11 +177,15 @@ class ScriptSheet extends HTMLElement {
     try {
       const params = new URLSearchParams(location.search);
       const [scripts, tagConfig] = await libraryData;
-      const script = scripts.find(item => item.id === params.get("id"));
+      const script = scripts.find(item => params.has("name")
+        ? item.name === params.get("name") : item.id === params.get("id"));
       if (!script) {
         this.append(element("p", "Skript nicht gefunden. Bitte wähle ein Skript aus der Bibliothek."));
         return;
       }
+      params.set("name", script.name);
+      params.delete("id");
+      history.replaceState(null, "", `${location.pathname}?${params}`);
       let version = script.versions.find(item => item.version === params.get("version")) || savedVersion(script) || defaultVersion(script);
       document.title = `${script.name} | Clocktower-Skripte`;
       const render = () => {
@@ -185,6 +193,7 @@ class ScriptSheet extends HTMLElement {
         const toolbar = element("div", null, "sheet-toolbar");
         toolbar.append(copyButton(version));
         const sheet = element("article", null, "sheet");
+        const header = element("div", null, "sheet-header");
         const heading = element("div", null, "sheet-heading");
         const logoImage = Array.isArray(version.meta.logo) ? version.meta.logo[0] : version.meta.logo;
         if (logoImage) {
@@ -202,7 +211,8 @@ class ScriptSheet extends HTMLElement {
           render();
         }));
         heading.append(title, badges(script, tagConfig));
-        sheet.append(heading);
+        header.append(heading, toolbar);
+        sheet.append(header);
         const groups = new Map();
         for (const character of version.characters) {
           const team = character.team || "other";
@@ -243,7 +253,7 @@ class ScriptSheet extends HTMLElement {
           section.append(list);
           sheet.append(section);
         }
-        this.append(toolbar, sheet);
+        this.append(sheet);
       };
       render();
     } catch (error) {

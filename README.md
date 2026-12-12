@@ -18,7 +18,9 @@ scripts/
 The folder supplies the script name and any number of optional `[tags]`; script
 names must be unique even when tags differ. Each filename (without `.json`)
 supplies its version, regardless of `_meta.version`. The `_meta.author` of the
-selected version is displayed. The largest numeric version in `X`, `X.Y`, or
+selected version is displayed on the script sheet. List entries always display
+the latest version's `_meta.name` (falling back to the folder name) and author,
+even when another version is selected. The largest numeric version in `X`, `X.Y`, or
 `X.Y.Z` format is selected by default, comparing components numerically and
 treating missing components as zero. Other versions remain selectable; if no
 version is numeric, the first filename in sorted order is selected. Manual
@@ -27,6 +29,11 @@ IDs and full custom character objects are supported. Script names, character
 details, and other supplied data are displayed as authored. Version dropdowns
 list numeric versions newest-first, followed by other version names in descending
 natural order.
+Script links use the folder's script name (without tags), for example
+`script.html?name=My%20Script&version=1.1`. Existing ID-based links still work
+and are converted to name-based URLs when opened.
+Clicking anywhere on a list card opens its selected version; the version
+selector and copy button remain independently usable.
 
 ### Tag appearance
 
