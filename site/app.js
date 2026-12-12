@@ -36,9 +36,12 @@ function defaultVersion(script) {
   return sortedVersions(script).find(item => isNumericVersion(item.version)) || script.versions[0];
 }
 
-function savedVersion(script) {
+function savedVersion(script, scripts) {
   try {
-    const saved = localStorage.getItem(`script-version:${script.id}`);
+    let saved = localStorage.getItem(`script-version:${script.id}`);
+    if (saved === null && script.legacyId && scripts.filter(item => item.name === script.name).length === 1) {
+      saved = localStorage.getItem(`script-version:${script.legacyId}`);
+    }
     return script.versions.find(item => item.version === saved);
   } catch (error) {
     console.warn("Die gespeicherte Version konnte nicht gelesen werden.", error);
@@ -109,8 +112,7 @@ class ScriptLibrary extends HTMLElement {
   async connectedCallback() {
     try {
       const [scripts, tagConfig] = await libraryData;
-      const latest = new Map(scripts.map(script => [script.id, defaultVersion(script)]));
-      const selected = new Map(scripts.map(script => [script.id, savedVersion(script) || latest.get(script.id)]));
+      const selected = new Map(scripts.map(script => [script.id, savedVersion(script, scripts) || defaultVersion(script)]));
       const search = element("input");
       search.type = "search";
       search.placeholder = "Name, Version oder Autor";
@@ -137,8 +139,7 @@ class ScriptLibrary extends HTMLElement {
         const query = search.value.trim().toLocaleLowerCase();
         const matches = scripts.filter(script => {
           const version = selected.get(script.id);
-          const current = latest.get(script.id);
-          return [script.name, current.meta.name || script.name, version.version, current.author]
+          return [script.name, script.author, version.version]
             .some(value => String(value).toLocaleLowerCase().includes(query)) &&
             (!tag.value || script.tags.includes(tag.value)) &&
             (!role.value || version.characters.some(character => (character.id || character.name) === role.value));
@@ -148,13 +149,12 @@ class ScriptLibrary extends HTMLElement {
         if (!matches.length) list.append(element("p", scripts.length ? "Keine Skripte entsprechen den Filtern." : "Es wurden noch keine Skripte hinzugefügt.", "empty"));
         for (const script of matches) {
           const version = selected.get(script.id);
-          const current = latest.get(script.id);
           const card = element("article", null, "script-card");
           const content = element("div", null, "card-content");
           const heading = element("div", null, "card-heading");
-          const link = element("a", current.meta.name || script.name, "card-link");
-          link.href = `script.html?name=${encodeURIComponent(script.name)}&version=${encodeURIComponent(version.version)}`;
-          heading.append(link, element("span", "von", "muted"), element("span", current.author),
+          const link = element("a", script.name, "card-link");
+          link.href = `script.html?name=${encodeURIComponent(script.name)}&author=${encodeURIComponent(script.author)}&version=${encodeURIComponent(version.version)}`;
+          heading.append(link, element("span", "von", "muted"), element("span", script.author),
             versionSelect(script, version, next => {
             selected.set(script.id, next);
             render();
@@ -177,18 +177,27 @@ class ScriptSheet extends HTMLElement {
     try {
       const params = new URLSearchParams(location.search);
       const [scripts, tagConfig] = await libraryData;
-      const script = scripts.find(item => params.has("name")
-        ? item.name === params.get("name") : item.id === params.get("id"));
+      const matches = scripts.filter(item => params.has("name")
+        ? item.name === params.get("name") && (!params.has("author") || item.author === params.get("author"))
+        : item.id === params.get("id") || (item.legacyId && item.legacyId === params.get("id")));
+      if (matches.length > 1) {
+        this.append(element("p", "Dieser Link ist nicht eindeutig. Bitte wähle das Skript mit dem gewünschten Autor aus der Bibliothek."));
+        return;
+      }
+      const script = matches[0];
       if (!script) {
         this.append(element("p", "Skript nicht gefunden. Bitte wähle ein Skript aus der Bibliothek."));
         return;
       }
       params.set("name", script.name);
+      params.set("author", script.author);
       params.delete("id");
       history.replaceState(null, "", `${location.pathname}?${params}`);
-      let version = script.versions.find(item => item.version === params.get("version")) || savedVersion(script) || defaultVersion(script);
-      document.title = `${script.name} | Clocktower-Skripte`;
+      let version = script.versions.find(item => item.version === params.get("version")) || savedVersion(script, scripts) || defaultVersion(script);
       const render = () => {
+        const name = version.name || script.name;
+        const author = version.author || script.author;
+        document.title = `${name} | Clocktower-Skripte`;
         this.replaceChildren();
         const toolbar = element("div", null, "sheet-toolbar");
         toolbar.append(copyButton(version));
@@ -203,7 +212,7 @@ class ScriptSheet extends HTMLElement {
           heading.append(logo);
         }
         const title = element("div", null, "sheet-title");
-        title.append(element("h2", script.name), element("span", "von", "muted"), element("span", version.author),
+        title.append(element("h2", name), element("span", "von", "muted"), element("span", author),
           versionSelect(script, version, next => {
           version = next;
           params.set("version", version.version);

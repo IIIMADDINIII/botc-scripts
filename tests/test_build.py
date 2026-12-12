@@ -12,11 +12,68 @@ import build
 
 
 class BuildTests(unittest.TestCase):
+    def test_script_identity_includes_author_but_not_tags(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            scripts = root / "scripts"
+            for author in ("Author A", "Author B"):
+                folder = scripts / f"Example - {author} [Grün]"
+                folder.mkdir(parents=True)
+                (folder / "1.json").write_text("[]", encoding="utf-8")
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", scripts), \
+                 patch.object(build, "ARCHIVE", root / "archive"), \
+                 patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "load_roles", return_value={}):
+                build.build()
+                catalogue = json.loads((root / "dist" / "catalogue.json").read_text())
+                self.assertEqual(len(catalogue), 2)
+                self.assertNotEqual(catalogue[0]["id"], catalogue[1]["id"])
+                self.assertEqual(catalogue[0]["legacyId"], catalogue[1]["legacyId"])
+                ids = {item["author"]: item["id"] for item in catalogue}
+                (scripts / "Example - Author A [Grün]").rename(scripts / "Example - Author A [Rot]")
+                build.build()
+                updated = json.loads((root / "dist" / "catalogue.json").read_text())
+                self.assertEqual({item["author"]: item["id"] for item in updated}, ids)
+                duplicate = scripts / "Example - Author A [Gelb]"
+                duplicate.mkdir()
+                (duplicate / "2.json").write_text("[]", encoding="utf-8")
+                with self.assertRaisesRegex(ValueError, "Multiple folders have the script name.*and author"):
+                    build.build()
+
+    def test_script_folder_requires_name_author_and_trailing_tags(self):
+        for folder in ("Example [Grün]", "Example-Author", "Example - ", " - Author",
+                       "Example -   [Grün]", "Example - Author []",
+                       "Example - Author [ ]", "Example [Grün] - Author",
+                       "Example - Author [Grün] trailing", "Example - Author [Grün"):
+            with self.subTest(folder=folder), self.assertRaisesRegex(ValueError, "expected 'Script Name - Author"):
+                build.parse_script_folder(folder)
+        self.assertEqual(build.parse_script_folder("Everyone Can Play - Ben Burns [Grün] [Homebrew]"),
+                         ("Everyone Can Play", "Ben Burns", ["Grün", "Homebrew"]))
+        self.assertEqual(build.parse_script_folder("Example - Author"), ("Example", "Author", []))
+
+    def test_build_rejects_old_folder_format(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            scripts = root / "scripts" / "Example [Grün]"
+            scripts.mkdir(parents=True)
+            (scripts / "1.json").write_text("[]", encoding="utf-8")
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", root / "scripts"), \
+                 patch.object(build, "ARCHIVE", root / "archive"), \
+                 patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "load_roles", return_value={}), \
+                 self.assertRaisesRegex(ValueError, "Invalid script folder"):
+                build.build()
+            self.assertFalse((root / "dist" / "catalogue.json").exists())
+
     def test_inferred_icons_only_use_alignment_for_aligned_teams(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copytree(build.ROOT / "site", root / "site")
-            scripts = root / "scripts" / "Example"
+            scripts = root / "scripts" / "Example - Author"
             scripts.mkdir(parents=True)
             teams = ("townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "loric")
             roles = {team: {"id": team, "team": team, "edition": "test"} for team in teams}
@@ -42,7 +99,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copytree(build.ROOT / "site", root / "site")
-            scripts = root / "scripts" / "Example [Rot] [Test]"
+            scripts = root / "scripts" / "Example - Folder Author [Rot] [Test]"
             scripts.mkdir(parents=True)
             for filename, name in (("1.json", "Old name"), ("beta.json", "New name")):
                 (scripts / filename).write_text(json.dumps([
@@ -57,12 +114,32 @@ class BuildTests(unittest.TestCase):
                 catalogue = json.loads((root / "dist" / "catalogue.json").read_text())
                 self.assertEqual(len(catalogue), 1)
                 self.assertEqual(catalogue[0]["name"], "Example")
+                self.assertEqual(catalogue[0]["author"], "Folder Author")
                 self.assertEqual(catalogue[0]["tags"], ["Rot", "Test"])
                 self.assertEqual([v["version"] for v in catalogue[0]["versions"]], ["1", "beta"])
+                self.assertEqual([v["name"] for v in catalogue[0]["versions"]], ["Old name", "New name"])
+                self.assertEqual([v["author"] for v in catalogue[0]["versions"]], ["1.json", "beta.json"])
                 group_id = catalogue[0]["id"]
                 (scripts / "2.json").write_text("[]", encoding="utf-8")
+                (scripts / "3.json").write_text(json.dumps([
+                    {"id": "_meta", "name": "", "author": ""}
+                ]), encoding="utf-8")
+                (scripts / "4.json").write_text(json.dumps([
+                    {"id": "_meta", "name": "JSON Name"}
+                ]), encoding="utf-8")
+                (scripts / "5.json").write_text(json.dumps([
+                    {"id": "_meta", "author": "JSON Author"}
+                ]), encoding="utf-8")
                 build.build()
-                self.assertEqual(json.loads((root / "dist" / "catalogue.json").read_text())[0]["id"], group_id)
+                result = json.loads((root / "dist" / "catalogue.json").read_text())[0]
+                self.assertEqual(result["id"], group_id)
+                for version in result["versions"]:
+                    if version["version"] in ("2", "3"):
+                        self.assertEqual((version["name"], version["author"]), ("Example", "Folder Author"))
+                    elif version["version"] == "4":
+                        self.assertEqual((version["name"], version["author"]), ("JSON Name", "Folder Author"))
+                    elif version["version"] == "5":
+                        self.assertEqual((version["name"], version["author"]), ("Example", "JSON Author"))
 
     def test_role_catalogue_cache_is_refreshed_and_used_on_download_failure(self):
         with tempfile.TemporaryDirectory() as directory, \
@@ -101,7 +178,7 @@ class BuildTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copytree(build.ROOT / "site", root / "site")
-            scripts = root / "scripts" / "Example [Grün] [Homebrew]"
+            scripts = root / "scripts" / "Example - Author [Grün] [Homebrew]"
             scripts.mkdir(parents=True)
             url = "https://example.com/image.png"
             svg_url = "https://example.com/background.svg"
@@ -158,11 +235,11 @@ class BuildTests(unittest.TestCase):
     def test_cli_logs_download_and_full_chained_traceback(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
-            (root / "scripts" / "example").mkdir(parents=True)
+            (root / "scripts" / "example - Author").mkdir(parents=True)
             (root / "site").mkdir()
             for name in ("index.html", "script.html", "app.js", "style.css", "tags.json"):
                 (root / "site" / name).write_text("", encoding="utf-8")
-            (root / "scripts" / "example" / "1.json").write_text(json.dumps([
+            (root / "scripts" / "example - Author" / "1.json").write_text(json.dumps([
                 {"id": "_meta", "background": "https://example.com/image.svg?token=secret"}
             ]), encoding="utf-8")
             code = """
@@ -186,32 +263,32 @@ build.main()
                 env={**os.environ, "SITE_URL": "https://example.com"},
             )
             self.assertEqual(result.returncode, 1)
-            self.assertIn("Processing script 1/1: scripts/example/1.json", result.stderr)
+            self.assertIn("Processing script 1/1: scripts/example - Author/1.json", result.stderr)
             self.assertIn("Downloading image: example.com/image.svg", result.stderr)
             self.assertNotIn("token=secret", result.stderr)
             self.assertIn("Traceback (most recent call last)", result.stderr)
             self.assertIn("TimeoutError: The read operation timed out", result.stderr)
-            self.assertIn("Image archival failed for scripts/example/1.json: _meta.background", result.stderr)
+            self.assertIn("Image archival failed for scripts/example - Author/1.json: _meta.background", result.stderr)
             self.assertIn("ValueError: 1 image(s) could not be archived:", result.stderr)
-            self.assertIn("scripts/example/1.json: _meta.background: The read operation timed out", result.stderr)
+            self.assertIn("scripts/example - Author/1.json: _meta.background: The read operation timed out", result.stderr)
 
     def test_failed_images_do_not_stop_downloads_and_successes_are_reused(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copytree(build.ROOT / "site", root / "site")
             scripts = root / "scripts"
-            (scripts / "a").mkdir(parents=True)
-            (scripts / "b").mkdir()
+            (scripts / "a - Author").mkdir(parents=True)
+            (scripts / "b - Author").mkdir()
             failed = "https://example.com/failed.png"
             invalid = "https://example.com/invalid.png"
             logo = "https://example.com/logo.png"
             character = "https://example.com/character.png"
             later = "https://example.com/later.png"
-            (scripts / "a" / "1.json").write_text(json.dumps([
+            (scripts / "a - Author" / "1.json").write_text(json.dumps([
                 {"id": "_meta", "background": failed, "logo": logo},
                 {"id": "custom", "image": [invalid, character]},
             ]), encoding="utf-8")
-            (scripts / "b" / "1.json").write_text(json.dumps([
+            (scripts / "b - Author" / "1.json").write_text(json.dumps([
                 {"id": "_meta", "background": later},
             ]), encoding="utf-8")
             png = b"\x89PNG\r\n\x1a\nexample"
@@ -239,7 +316,7 @@ build.main()
                 self.assertEqual(len(list((root / "archive").glob("*.png"))), 3)
                 self.assertFalse((root / "dist" / "catalogue.json").exists())
                 self.assertIn("TimeoutError: The read operation timed out", "\n".join(logs.output))
-                self.assertIn("Processing script 2/2: scripts/b/1.json", "\n".join(logs.output))
+                self.assertIn("Processing script 2/2: scripts/b - Author/1.json", "\n".join(logs.output))
                 mocked_fetch.reset_mock()
                 mocked_fetch.side_effect = lambda url, limit, image=False: png if image else b"[]"
                 build.build()

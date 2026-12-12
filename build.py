@@ -141,6 +141,16 @@ def archive_script_images(script, base_url, script_path):
     return errors
 
 
+def parse_script_folder(folder):
+    match = re.fullmatch(r"([^\[\]]+?) - ([^\[\]]+?)((?:\s*\[[^\[\]]+\])*)", folder)
+    if match:
+        name, author, suffix = match.groups()
+        tags = [tag.strip() for tag in re.findall(r"\[([^\[\]]+)\]", suffix)]
+        if name.strip() and author.strip() and all(tags):
+            return name.strip(), author.strip(), tags
+    raise ValueError(f"Invalid script folder {folder!r}: expected 'Script Name - Author [tag]'")
+
+
 def build():
     base_url = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
     parsed = urlparse(base_url)
@@ -153,6 +163,11 @@ def build():
         shutil.copy(ROOT / "site" / name, DIST / name)
 
     paths = sorted(SCRIPTS.rglob("*.json")) if SCRIPTS.exists() else []
+    folders = {}
+    if SCRIPTS.exists():
+        for path in sorted(SCRIPTS.iterdir()):
+            if path.is_dir():
+                folders[path.name] = parse_script_folder(path.name)
     logger.info("Found %d scripts", len(paths))
     roles = {}
     if paths:
@@ -164,12 +179,9 @@ def build():
         try:
             relative = path.relative_to(SCRIPTS)
             if len(relative.parts) != 2:
-                raise ValueError("Expected scripts/<script name> [tag]/<version>.json")
+                raise ValueError("Expected scripts/<script name> - <author> [tag]/<version>.json")
             folder = relative.parent.name
-            name = re.sub(r"\[[^\[\]]+\]", "", folder).strip()
-            tags = [tag.strip() for tag in re.findall(r"\[([^\[\]]+)\]", folder)]
-            if not name or any(not tag for tag in tags) or "[" in name or "]" in name:
-                raise ValueError("Invalid script folder name or tags")
+            name, author, tags = folders[folder]
             script = json.loads(path.read_text(encoding="utf-8-sig"))
             if not isinstance(script, list):
                 raise ValueError("Expected a JSON array")
@@ -191,14 +203,17 @@ def build():
                     role["image"] = ("https://raw.githubusercontent.com/ThePandemoniumInstitute/"
                                      f"botc-release/main/resources/characters/{quote(role['edition'])}/{quote(role['id'])}{suffix}.webp")
                 characters.append(role)
-            key = hashlib.sha256(name.encode()).hexdigest()[:20]
+            identity = json.dumps([name, author], ensure_ascii=False, separators=(",", ":"))
+            key = hashlib.sha256(identity.encode()).hexdigest()[:20]
             if any(existing["id"] == key for other, existing in catalogue.items() if other != folder):
-                raise ValueError(f"Multiple folders have the script name {name!r}")
+                raise ValueError(f"Multiple folders have the script name {name!r} and author {author!r}")
             group = catalogue.setdefault(folder, {
-                "id": key, "name": name, "tags": tags, "versions": [],
+                "id": key, "legacyId": hashlib.sha256(name.encode()).hexdigest()[:20],
+                "name": name, "author": author, "tags": tags, "versions": [],
             })
             group["versions"].append({
-                "author": meta.get("author") or "Unbekannt",
+                "name": meta.get("name") or name,
+                "author": meta.get("author") or author,
                 "version": path.stem,
                 "characters": characters, "meta": meta, "json": script,
             })
@@ -206,7 +221,7 @@ def build():
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
     if image_errors:
         raise ValueError(f"{len(image_errors)} image(s) could not be archived:\n" + "\n".join(image_errors))
-    catalogue = sorted(catalogue.values(), key=lambda item: item["name"].casefold())
+    catalogue = sorted(catalogue.values(), key=lambda item: (item["name"].casefold(), item["author"].casefold()))
     logger.info("Writing catalogue and copying archived images")
     (DIST / "catalogue.json").write_text(json.dumps(catalogue, ensure_ascii=False), encoding="utf-8")
     shutil.copytree(ARCHIVE, DIST / "image-archive")
