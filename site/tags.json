@@ -15,6 +15,10 @@
     "label": "🛠️Homebrew",
     "color": "#8b1e1e"
   },
+  "Bootlegger": {
+    "label": "🧰Bootlegger",
+    "color": "#65b96e"
+  },
   "Playtest": {
     "label": "❓🎲❓Playtest",
     "color": "#d8799e"

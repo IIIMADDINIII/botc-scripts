@@ -154,6 +154,30 @@ Missing scripts:
    - New Roshambeau
    - Suspicios Deaths
    - Talking Titles
-   - 
+ * Homebrew:
+   - Bleeding of the Warband
+   - Catastrophe Brewing
+   - Coupled Up
+   - Deliver Us from Evil
+   - Glockenturm 1 Birthday
+   - Lord of the Rings
+   - Sects & Violets Extreme
+   - Survived the Eastern Wilds
+   - When you wish upon a Star - Disney BotC
+ * Bootlegger (Veränderte Regeln):
+   - A Tribute to the Community on the Clocktower
+   - Double Trouble Brewing
+   - Nothing but darkness
+   - Uncertainty Principle (Quantum Clocktower)
+   - Snake++
+   - Who is the right one
+ * Playtest:
+   - Fair to be unfair
+   - Fractured Identities
+   - His Majesty the Liar V2.3
+   - Hütchenspiele
+   - No Trust in Town
+   - Pubquiz
+   - The Burrowers V3
 
 Killing my Darlings ist unter rot und gelb?
