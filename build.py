@@ -174,8 +174,13 @@ def build():
     ARCHIVE.mkdir(exist_ok=True)
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir()
-    for name in ("index.html", "app.js", "style.css"):
-        shutil.copy(ROOT / "site" / name, DIST / name)
+    html = (ROOT / "site" / "index.html").read_text(encoding="utf-8")
+    css = (ROOT / "site" / "style.css").read_text(encoding="utf-8")
+    js = (ROOT / "site" / "app.js").read_text(encoding="utf-8")
+    html = html.replace('<link rel="stylesheet" href="style.css">', f"<style>\n{css}</style>")
+    html = html.replace('<script type="module" src="app.js"></script>',
+                        f'<script type="module">\n{js}</script>')
+    (DIST / "index.html").write_text(html, encoding="utf-8")
     tag_config = json.loads((ROOT / "site" / "tags.json").read_text(encoding="utf-8"))
 
     paths = sorted(SCRIPTS.rglob("*.json")) if SCRIPTS.exists() else []

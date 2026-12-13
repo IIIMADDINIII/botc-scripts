@@ -118,9 +118,12 @@ den Fortschritt einschließlich Skriptnamen sowie Hosts und Pfaden der Bilder
 (ohne Query-Strings) und gibt bei Fehlern den vollständigen Traceback aus.
 Skripte, Tag-Konfiguration und Rollennamen werden gemeinsam in `catalogue.json`
 veröffentlicht und mit einer einzigen Anfrage geladen. Viewer-URLs sind nicht
-im Katalog enthalten, sondern werden im Browser berechnet. Die Google-Fonts-
-Stylesheets werden im HTML vorgeladen und ohne Render-Blocking aktiviert;
-bis dahin werden Systemschriften verwendet.
+im Katalog enthalten, sondern werden im Browser berechnet. Der Build bettet
+`site/style.css` und `site/app.js` direkt in die HTML-Datei ein; separate
+CSS- und JavaScript-Anfragen entfallen. Das Inline-JavaScript bleibt ein Modul
+und wird erst nach dem Parsen des HTML ausgeführt. Das Google-Fonts-Stylesheet
+wird im HTML vorgeladen und direkt als Stylesheet eingebunden. Der Parameter
+`display=swap` steuert den Schriftwechsel ohne JavaScript-`onload`-Umschaltung.
 
 Für eine lokale Vorschau führe
 `python3 -m http.server 8000 --directory dist` aus und öffne

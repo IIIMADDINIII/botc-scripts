@@ -14,6 +14,29 @@ import build
 
 
 class BuildTests(unittest.TestCase):
+    def test_build_inlines_styles_and_deferred_module_with_direct_font_stylesheet(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", root / "scripts"), \
+                 patch.object(build, "ARCHIVE", root / "archive"), \
+                 patch.object(build, "DIST", root / "dist"):
+                build.build()
+            html = (root / "dist" / "index.html").read_text(encoding="utf-8")
+            self.assertIn("<style>\n" + (root / "site" / "style.css").read_text(encoding="utf-8") + "</style>", html)
+            self.assertIn('<script type="module">\n' +
+                          (root / "site" / "app.js").read_text(encoding="utf-8") + "</script>", html)
+            self.assertNotIn('href="style.css"', html)
+            self.assertNotIn('src="app.js"', html)
+            self.assertFalse((root / "dist" / "style.css").exists())
+            self.assertFalse((root / "dist" / "app.js").exists())
+            self.assertIn('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
+                          'family=Cinzel:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap">', html)
+            self.assertNotIn("onload=", html)
+            self.assertNotIn('media="print"', html)
+            self.assertNotIn("<noscript>", html)
+
     def test_script_identity_includes_author_but_not_tags(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
