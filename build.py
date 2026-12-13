@@ -2,13 +2,11 @@
 """Build the static catalogue from scripts/."""
 
 import base64
-import copy
 import hashlib
 import http.client
 import ipaddress
 import json
 import logging
-import os
 import re
 import shutil
 import socket
@@ -24,6 +22,7 @@ SCRIPTS = ROOT / "scripts"
 ARCHIVE = ROOT / "image-archive"
 DIST = ROOT / "dist"
 ROLES_URL = "https://raw.githubusercontent.com/ThePandemoniumInstitute/botc-release/main/resources/data/roles.json"
+ARCHIVE_URL = "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive"
 logger = logging.getLogger(__name__)
 
 
@@ -101,7 +100,7 @@ def image_extension(data):
     raise ValueError("Only PNG, JPEG, GIF, WebP, and SVG images are supported")
 
 
-def archive_image(url, base_url):
+def archive_image(url):
     if not isinstance(url, str) or not url:
         return url
     parsed = urlparse(url)
@@ -132,7 +131,7 @@ def archive_image(url, base_url):
             extension = image_extension(data)
         image = ARCHIVE / (key + extension)
         image.write_bytes(data)
-    return f"{base_url}/image-archive/{image.name}"
+    return f"{ARCHIVE_URL}/{image.name}"
 
 
 def map_script_images(script, transform):
@@ -147,12 +146,12 @@ def map_script_images(script, transform):
                                if isinstance(value, list) else transform(value, item, field))
 
 
-def archive_script_images(script, base_url, script_path):
+def archive_script_images(script, script_path):
     errors = []
 
     def archive(url, item, field):
         try:
-            return archive_image(url, base_url)
+            return archive_image(url)
         except (OSError, ValueError, http.client.HTTPException) as error:
             context = f"{script_path}: {item.get('id', 'unknown')}.{field}"
             logger.exception("Image archival failed for %s", context)
@@ -173,19 +172,8 @@ def parse_script_folder(folder):
     raise ValueError(f"Invalid script folder {folder!r}: expected 'Script Name - Author [tag]'")
 
 
-def script_viewer_url(script, base_url):
-    viewer_script = copy.deepcopy(script)
-    archive_prefix = f"{base_url}/image-archive/"
-
-    def viewer_image(url, item, field):
-        if isinstance(url, str) and url.startswith(archive_prefix):
-            # The viewer allows GitHub raw images, but not our Pages host.
-            return ("https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/"
-                    + url[len(archive_prefix):])
-        return url
-
-    map_script_images(viewer_script, viewer_image)
-    data = json.dumps(viewer_script, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+def script_viewer_url(script):
+    data = json.dumps(script, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
     compressor = zlib.compressobj(wbits=-15)
     compressed = compressor.compress(data) + compressor.flush()
     encoded = base64.urlsafe_b64encode(compressed).decode("ascii")
@@ -193,10 +181,6 @@ def script_viewer_url(script, base_url):
 
 
 def build():
-    base_url = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
-    parsed = urlparse(base_url)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc or parsed.query or parsed.fragment:
-        raise ValueError("SITE_URL must be an absolute HTTP(S) URL without a query or fragment")
     ARCHIVE.mkdir(exist_ok=True)
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir()
@@ -226,7 +210,7 @@ def build():
             script = json.loads(path.read_text(encoding="utf-8-sig"))
             if not isinstance(script, list):
                 raise ValueError("Expected a JSON array")
-            image_errors.extend(archive_script_images(script, base_url, Path("scripts") / path.relative_to(SCRIPTS)))
+            image_errors.extend(archive_script_images(script, Path("scripts") / path.relative_to(SCRIPTS)))
             characters = []
             for item in script:
                 if isinstance(item, str):
@@ -246,16 +230,15 @@ def build():
             })
             group["versions"].append({
                 "version": path.stem,
-                "characters": characters, "json": script, "viewerUrl": script_viewer_url(script, base_url),
+                "characters": characters, "json": script, "viewerUrl": script_viewer_url(script),
             })
         except Exception as error:
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
     if image_errors:
         raise ValueError(f"{len(image_errors)} image(s) could not be archived:\n" + "\n".join(image_errors))
     catalogue = sorted(catalogue.values(), key=lambda item: (item["name"].casefold(), item["author"].casefold()))
-    logger.info("Writing catalogue and copying archived images")
+    logger.info("Writing catalogue")
     (DIST / "catalogue.json").write_text(json.dumps(catalogue, ensure_ascii=False), encoding="utf-8")
-    shutil.copytree(ARCHIVE, DIST / "image-archive")
     logger.info("Built %d scripts in %s", len(catalogue), DIST)
 
 

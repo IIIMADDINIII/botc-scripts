@@ -1,7 +1,6 @@
 import base64
 import hashlib
 import json
-import os
 import shutil
 import subprocess
 import sys
@@ -84,7 +83,7 @@ class BuildTests(unittest.TestCase):
         ]
         for value in ([], script):
             with self.subTest(script=value):
-                url = build.script_viewer_url(value, "https://site.example")
+                url = build.script_viewer_url(value)
                 self.assertTrue(url.startswith("https://botc-script-viewer.sthom.kiwi/json/"))
                 encoded = url.split("/")[-2]
                 self.assertRegex(encoded, r"^[A-Za-z0-9_-]+=*$")
@@ -197,8 +196,7 @@ class BuildTests(unittest.TestCase):
                  patch.object(build, "SCRIPTS", root / "scripts"), \
                  patch.object(build, "ARCHIVE", root / "archive"), \
                  patch.object(build, "DIST", root / "dist"), \
-                 patch.object(build, "fetch", side_effect=fetch) as mocked_fetch, \
-                 patch.dict(os.environ, {"SITE_URL": "https://example.github.io/repo"}):
+                 patch.object(build, "fetch", side_effect=fetch) as mocked_fetch:
                 with self.assertLogs("build", level="INFO") as logs:
                     build.build()
                 output = "\n".join(logs.output)
@@ -213,22 +211,21 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(result["version"], "2")
                 self.assertEqual(result["characters"][0]["ability"], "Knows a role.")
                 archived = result["json"][0]["logo"]
-                self.assertTrue(archived.startswith("https://example.github.io/repo/image-archive/"))
+                raw_prefix = "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/"
+                self.assertTrue(archived.startswith(raw_prefix))
                 self.assertEqual(result["json"][2]["image"], [archived])
                 encoded = result["viewerUrl"].split("/")[-2]
                 decoded = json.loads(zlib.decompress(base64.urlsafe_b64decode(encoded), wbits=-15))
-                raw_prefix = "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/"
-                self.assertEqual(decoded[0]["logo"], raw_prefix + archived.rsplit("/", 1)[-1])
-                self.assertEqual(decoded[2]["image"], [decoded[0]["logo"]])
-                self.assertEqual(decoded[1], result["json"][1])
-                self.assertEqual(decoded[2]["ability"], result["json"][2]["ability"])
+                self.assertEqual(decoded, result["json"])
+                self.assertEqual(result["characters"][1]["image"], [archived])
                 self.assertFalse((root / "dist" / "script.html").exists())
                 self.assertEqual(json.loads((root / "dist" / "tags.json").read_text()),
                                  json.loads((root / "site" / "tags.json").read_text()))
                 background = result["json"][0]["background"]
-                self.assertEqual(decoded[0]["background"], raw_prefix + background.rsplit("/", 1)[-1])
+                self.assertTrue(background.startswith(raw_prefix))
                 self.assertTrue(background.endswith(".svg"))
-                self.assertEqual((root / "dist" / "image-archive" / background.rsplit("/", 1)[-1]).read_bytes(), svg)
+                self.assertEqual((root / "archive" / background.rsplit("/", 1)[-1]).read_bytes(), svg)
+                self.assertFalse((root / "dist" / "image-archive").exists())
                 self.assertEqual(mocked_fetch.call_count, 3)
                 mocked_fetch.side_effect = TimeoutError("Role catalogue download timed out")
                 with self.assertLogs("build", level="INFO") as logs:
@@ -267,7 +264,6 @@ build.main()
 """
             result = subprocess.run(
                 [sys.executable, "-c", code, str(root)], capture_output=True, text=True,
-                env={**os.environ, "SITE_URL": "https://example.com"},
             )
             self.assertEqual(result.returncode, 1)
             self.assertIn("Processing script 1/1: scripts/example - Author/1.json", result.stderr)
@@ -313,8 +309,7 @@ build.main()
                  patch.object(build, "SCRIPTS", scripts), \
                  patch.object(build, "ARCHIVE", root / "archive"), \
                  patch.object(build, "DIST", root / "dist"), \
-                 patch.object(build, "fetch", side_effect=fetch) as mocked_fetch, \
-                 patch.dict(os.environ, {"SITE_URL": "https://example.com"}):
+                 patch.object(build, "fetch", side_effect=fetch) as mocked_fetch:
                 with self.assertLogs("build", level="INFO") as logs, \
                      self.assertRaisesRegex(ValueError, r"2 image\(s\) could not be archived"):
                     build.build()
@@ -332,7 +327,8 @@ build.main()
                 build.build()
                 self.assertEqual([call.args[0] for call in mocked_fetch.call_args_list],
                                  [build.ROLES_URL, failed, invalid])
-                self.assertEqual(len(list((root / "dist" / "image-archive").glob("*.png"))), 5)
+                self.assertEqual(len(list((root / "archive").glob("*.png"))), 5)
+                self.assertFalse((root / "dist" / "image-archive").exists())
                 self.assertEqual(len(json.loads((root / "dist" / "catalogue.json").read_text())), 2)
 
     def test_image_proxy_retry_is_encoded_validated_and_cached_under_original_url(self):
@@ -345,16 +341,16 @@ build.main()
                  patch.object(build, "ARCHIVE", Path(directory)), \
                  patch.object(build, "fetch", side_effect=[failure, png]) as fetch, \
                  self.assertLogs("build", level="WARNING") as logs:
-                archived = build.archive_image(url, "https://site.example")
+                archived = build.archive_image(url)
                 filename = hashlib.sha256(url.encode()).hexdigest() + ".png"
-                self.assertEqual(archived, "https://site.example/image-archive/" + filename)
+                self.assertEqual(archived, "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/" + filename)
                 self.assertEqual((Path(directory) / filename).read_bytes(), png)
                 self.assertEqual(fetch.call_args_list, [
                     unittest.mock.call(url, 10 * 1024 * 1024, image=True),
                     unittest.mock.call(proxy, 10 * 1024 * 1024, image=True),
                 ])
                 self.assertIn("retrying via wsrv.nl", "\n".join(logs.output))
-                self.assertEqual(build.archive_image(url, "https://site.example"), archived)
+                self.assertEqual(build.archive_image(url), archived)
                 self.assertEqual(fetch.call_count, 2)
 
     def test_image_proxy_failure_is_not_archived_or_retried_again(self):
@@ -365,7 +361,7 @@ build.main()
                  patch.object(build, "fetch", side_effect=[b"invalid", failure]) as fetch, \
                  self.assertLogs("build", level="WARNING"):
                 with self.assertRaises((HTTPError, ValueError)):
-                    build.archive_image("https://example.com/image", "https://site.example")
+                    build.archive_image("https://example.com/image")
                 self.assertEqual(fetch.call_count, 2)
                 self.assertFalse(list(Path(directory).glob("*")))
 
@@ -374,7 +370,7 @@ build.main()
              patch.object(build, "ARCHIVE", Path(directory)), \
              patch.object(build, "fetch", side_effect=ValueError("Image host must resolve to public addresses")) as fetch, \
              self.assertRaisesRegex(ValueError, "public addresses"):
-            build.archive_image("http://127.0.0.1/image.png", "https://site.example")
+            build.archive_image("http://127.0.0.1/image.png")
         self.assertEqual(fetch.call_count, 1)
 
     def test_rejects_private_image_hosts_and_non_images(self):

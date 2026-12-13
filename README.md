@@ -47,15 +47,16 @@ Skriptlinks öffnen die ausgewählte Version im
 archivierte Skript-JSON wird beim Build als UTF-8 mit Raw-DEFLATE komprimiert
 und als URL-sicheres Base64 direkt in den Pfad `/json/<Daten>/` eingebettet.
 Beim Öffnen wird die JSON somit an den externen Viewer übermittelt; eine
-separate JSON-URL oder ein Upload ist nicht erforderlich. Bild-URLs im
-Viewer-Link verweisen auf die archivierten Dateien unter
+separate JSON-URL oder ein Upload ist nicht erforderlich. Sowohl im Viewer-Link
+als auch in der kopierten JSON verweisen Bild-URLs auf archivierte Dateien unter
 `raw.githubusercontent.com`, da der Viewer nur bestimmte Bild-Hosts zulässt.
-Die kopierte JSON verwendet weiterhin die Bildkopien auf unserer Website.
 Die eigene Skriptübersicht und ihre bisherigen `script.html`-Links entfallen.
 Alte Versionsauswahlen werden nur übernommen, wenn der Skriptname eindeutig ist.
 
 Ein Klick auf eine beliebige Stelle einer Skriptkarte öffnet die ausgewählte
-Version im externen Viewer. Die Versionsauswahl und die Schaltfläche zum Kopieren
+Version im externen Viewer in einem separaten Tab namens `scriptview`.
+Weitere Skriptlinks verwenden denselben Tab wieder, solange er geöffnet bleibt.
+Die Versionsauswahl und die Schaltfläche zum Kopieren
 bleiben separat bedienbar. Suche und Tag-/Rollenfilter stehen als Parameter
 `search`, `tag` und `role` in der URL der Bibliothek. Geteilte Links stellen diese Einstellungen
 wieder her; mit den Zurück- und Vorwärtsfunktionen des Browsers lassen sich
@@ -78,11 +79,13 @@ ihren ursprünglichen Text und haben einen weißen Rahmen.
 
 Externe `image`-URLs von Charakteren (einschließlich Arrays) sowie die
 `_meta`-URLs `logo` und `background` werden in `image-archive/` heruntergeladen.
-Das kopierte JSON verweist auf die bereitgestellten Kopien. Unterstützt werden
+Die JSON verweist auf die Kopien im Standardbranch über GitHub-Raw-URLs; das
+Archiv wird nicht in GitHub Pages veröffentlicht. Neue Bilder sind über diese
+URLs erst verfügbar, nachdem sie in den Standardbranch gepusht wurden.
+Unterstützt werden
 PNG, JPEG, GIF, WebP und SVG bis zu 10 MiB. SVG-Dateien werden unverändert und
 ohne Inhaltsprüfung oder Bereinigung archiviert. Verwende nur SVGs aus
-vertrauenswürdigen Quellen: Archivierte Dateien werden vom Ursprung der Website
-ausgeliefert und können aktive Inhalte enthalten.
+vertrauenswürdigen Quellen: Sie können aktive Inhalte enthalten.
 
 Bei Download-Fehlern oder nicht unterstützten Bilddaten wird der Download einmal
 über den Bildproxy `https://wsrv.nl/?url=` wiederholt. Dabei wird die vollständige
@@ -113,10 +116,7 @@ den Fortschritt einschließlich Skriptnamen sowie Hosts und Pfaden der Bilder
 
 Für eine lokale Vorschau führe
 `python3 -m http.server 8000 --directory dist` aus und öffne
-`http://localhost:8000/`. Setze `SITE_URL` beim Erstellen für einen anderen
-Host auf die vollständige öffentliche Website-URL einschließlich
-Repository-Pfad, aber ohne abschließenden Schrägstrich. Sie wird für Bild-URLs
-im kopierten JSON verwendet.
+`http://localhost:8000/`.
 
 Aktiviere in den Repository-Einstellungen Pages mit **GitHub Actions** als
 Quelle. Führe nach dem Hinzufügen von Skripten im Actions-Tab **Build and

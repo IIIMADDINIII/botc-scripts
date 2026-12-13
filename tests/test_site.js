@@ -109,6 +109,7 @@ test("groups versions, links to the selected external viewer and persists manual
   let select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1.10");
   assert.equal(find(library, node => node.className === "card-link").href, script.versions[1].viewerUrl);
+  assert.equal(find(library, node => node.className === "card-link").target, "scriptview");
   const heading = find(library, node => node.className === "card-heading");
   assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Ordnerautor"]);
   assert.equal(heading.children[3].children[0].textContent, "v");
@@ -118,6 +119,7 @@ test("groups versions, links to the selected external viewer and persists manual
   select.dispatch("change");
   assert.equal(storage.get("script-version:example"), "beta");
   assert.equal(find(library, node => node.className === "card-link").href, script.versions[3].viewerUrl);
+  assert.equal(find(library, node => node.className === "card-link").target, "scriptview");
   await find(library, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], ["beta"]);
   const next = new (setup([script], storage).classes["script-library"])();
@@ -131,7 +133,11 @@ test("groups versions, links to the selected external viewer and persists manual
 });
 
 test("list metadata and search use only folder values regardless of selected version", async () => {
-  const old = {...version("1"), json: [{id: "_meta", name: "Alter Name", author: "Alter Autor"}]};
+  const old = {...version("1"), json: [
+    {id: "_meta", name: "Alter Name", author: "Alter Autor",
+      logo: "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/logo.png"},
+    {id: "custom", image: ["https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/icon.png"]},
+  ]};
   const current = {...version("2"), json: [{id: "_meta", name: "Neuer Name", author: "Neuer Autor"}]};
   const named = {...script, versions: [old, current]};
   const storage = new Map([["script-version:example", "1"]]);
@@ -177,6 +183,7 @@ test("same-named scripts retain independent viewer links and version preferences
   assert.deepEqual(selects.map(select => select.value), ["1.9", "1.10"]);
   const links = all(library, node => node.className === "card-link");
   assert.deepEqual(links.map(link => link.href), [first.versions[0].viewerUrl, second.versions[1].viewerUrl]);
+  assert.deepEqual(links.map(link => link.target), ["scriptview", "scriptview"]);
   assert.equal(storage.get("script-version:first"), "1.9");
   assert.equal(storage.has("script-version:second"), false);
 });

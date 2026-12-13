@@ -158,6 +158,7 @@ class ScriptLibrary extends HTMLElement {
           const heading = element("div", null, "card-heading");
           const link = element("a", script.name, "card-link");
           link.href = version.viewerUrl;
+          link.target = "scriptview";
           heading.append(link, element("span", "von", "muted"), element("span", script.author),
             versionSelect(script, version, next => {
             selected.set(script.id, next);
