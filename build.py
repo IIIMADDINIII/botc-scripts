@@ -181,6 +181,7 @@ def build():
     html = html.replace('<script type="module" src="app.js"></script>',
                         f'<script type="module">\n{js}</script>')
     (DIST / "index.html").write_text(html, encoding="utf-8")
+    shutil.copytree(ROOT / "site" / "fonts", DIST / "fonts")
     tag_config = json.loads((ROOT / "site" / "tags.json").read_text(encoding="utf-8"))
 
     paths = sorted(SCRIPTS.rglob("*.json")) if SCRIPTS.exists() else []

@@ -121,9 +121,13 @@ veröffentlicht und mit einer einzigen Anfrage geladen. Viewer-URLs sind nicht
 im Katalog enthalten, sondern werden im Browser berechnet. Der Build bettet
 `site/style.css` und `site/app.js` direkt in die HTML-Datei ein; separate
 CSS- und JavaScript-Anfragen entfallen. Das Inline-JavaScript bleibt ein Modul
-und wird erst nach dem Parsen des HTML ausgeführt. Das Google-Fonts-Stylesheet
-wird im HTML vorgeladen und direkt als Stylesheet eingebunden. Der Parameter
-`display=swap` steuert den Schriftwechsel ohne JavaScript-`onload`-Umschaltung.
+und wird erst nach dem Parsen des HTML ausgeführt. Cinzel und Source Sans 3
+werden als variable Schriftdateien aus `site/fonts/` selbst gehostet und im
+HTML vorgeladen. Die eingebetteten `@font-face`-Regeln verwenden
+`font-display: swap`; Anfragen an Google Fonts entfallen. Der Build kopiert
+die Schriftdateien und ihre SIL-Open-Font-Lizenzen nach `dist/fonts/`.
+Cinzel stammt aus [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cinzel),
+Source Sans 3 aus [Adobe Source Sans](https://github.com/adobe-fonts/source-sans/tree/release/WOFF2/VF).
 
 Für eine lokale Vorschau führe
 `python3 -m http.server 8000 --directory dist` aus und öffne

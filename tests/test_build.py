@@ -14,7 +14,7 @@ import build
 
 
 class BuildTests(unittest.TestCase):
-    def test_build_inlines_styles_and_deferred_module_with_direct_font_stylesheet(self):
+    def test_build_inlines_styles_and_deferred_module_with_self_hosted_fonts(self):
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)
             shutil.copytree(build.ROOT / "site", root / "site")
@@ -31,8 +31,19 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn('src="app.js"', html)
             self.assertFalse((root / "dist" / "style.css").exists())
             self.assertFalse((root / "dist" / "app.js").exists())
-            self.assertIn('<link rel="stylesheet" href="https://fonts.googleapis.com/css2?'
-                          'family=Cinzel:wght@500;700&family=Source+Sans+3:wght@400;600;700&display=swap">', html)
+            for filename, signature in (("cinzel-variable.ttf", b"\x00\x01\x00\x00"),
+                                        ("source-sans-3-variable.woff2", b"wOF2")):
+                font = (root / "dist" / "fonts" / filename).read_bytes()
+                self.assertEqual(font, (root / "site" / "fonts" / filename).read_bytes())
+                self.assertTrue(font.startswith(signature))
+                self.assertIn(f'href="fonts/{filename}" as="font"', html)
+                self.assertIn(f'url("fonts/{filename}")', html)
+            for license_name in ("Cinzel-OFL.txt", "Source-Sans-3-OFL.txt"):
+                self.assertIn("SIL OPEN FONT LICENSE",
+                              (root / "dist" / "fonts" / license_name).read_text(encoding="utf-8"))
+            self.assertEqual(html.count("font-display: swap;"), 2)
+            self.assertNotIn("fonts.googleapis.com", html)
+            self.assertNotIn("fonts.gstatic.com", html)
             self.assertNotIn("onload=", html)
             self.assertNotIn('media="print"', html)
             self.assertNotIn("<noscript>", html)
@@ -268,6 +279,7 @@ class BuildTests(unittest.TestCase):
             root = Path(directory)
             (root / "scripts" / "example - Author").mkdir(parents=True)
             (root / "site").mkdir()
+            (root / "site" / "fonts").mkdir()
             for name in ("index.html", "app.js", "style.css", "tags.json"):
                 (root / "site" / name).write_text("{}" if name == "tags.json" else "", encoding="utf-8")
             (root / "scripts" / "example - Author" / "1.json").write_text(json.dumps([
