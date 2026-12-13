@@ -1,4 +1,4 @@
-const libraryData = Promise.all(["catalogue.json", "tags.json"].map(async path => {
+const libraryData = Promise.all(["catalogue.json", "tags.json", "role-names.json"].map(async path => {
   const response = await fetch(path);
   if (!response.ok) throw new Error(`Die Datei ${path} konnte nicht geladen werden.`);
   return response.json();
@@ -36,12 +36,13 @@ function defaultVersion(script) {
   return sortedVersions(script).find(item => isNumericVersion(item.version)) || script.versions[0];
 }
 
-function savedVersion(script, scripts) {
+function versionKey(script) {
+  return `script-version:${JSON.stringify([script.name, script.author])}`;
+}
+
+function savedVersion(script) {
   try {
-    let saved = localStorage.getItem(`script-version:${script.id}`);
-    if (saved === null && script.legacyId && scripts.filter(item => item.name === script.name).length === 1) {
-      saved = localStorage.getItem(`script-version:${script.legacyId}`);
-    }
+    const saved = localStorage.getItem(versionKey(script));
     return script.versions.find(item => item.version === saved);
   } catch (error) {
     console.warn("Die gespeicherte Version konnte nicht gelesen werden.", error);
@@ -50,7 +51,7 @@ function savedVersion(script, scripts) {
 
 function rememberVersion(script, version) {
   try {
-    localStorage.setItem(`script-version:${script.id}`, version);
+    localStorage.setItem(versionKey(script), version);
   } catch (error) {
     console.warn("Die gewählte Version konnte nicht gespeichert werden.", error);
   }
@@ -108,6 +109,20 @@ function badges(script, config) {
   return container;
 }
 
+function scriptRoles(version, roleNames) {
+  const officialName = id => Object.hasOwn(roleNames, id) ? roleNames[id] : undefined;
+  return version.json.flatMap(item => {
+    if (typeof item === "string") {
+      return [{id: item, name: officialName(item) || item}];
+    }
+    if (!item || typeof item !== "object" || Array.isArray(item) || item.id === "_meta") return [];
+    const id = item.id || item.name;
+    if (!id) return [];
+    const name = Object.hasOwn(item, "name") ? item.name : officialName(item.id);
+    return [{id, name: name || id}];
+  });
+}
+
 class ScriptLibrary extends HTMLElement {
   disconnectedCallback() {
     if (this.onPopState) window.removeEventListener("popstate", this.onPopState);
@@ -115,8 +130,10 @@ class ScriptLibrary extends HTMLElement {
 
   async connectedCallback() {
     try {
-      const [scripts, tagConfig] = await libraryData;
-      const selected = new Map(scripts.map(script => [script.id, savedVersion(script, scripts) || defaultVersion(script)]));
+      const [scripts, tagConfig, roleNames] = await libraryData;
+      const rolesByVersion = new Map(scripts.flatMap(script => script.versions.map(version =>
+        [version, scriptRoles(version, roleNames)])));
+      const selected = new Map(scripts.map(script => [script, savedVersion(script) || defaultVersion(script)]));
       const search = element("input");
       search.type = "search";
       search.placeholder = "Name, Version oder Autor";
@@ -127,7 +144,7 @@ class ScriptLibrary extends HTMLElement {
       const role = element("select");
       role.append(new Option("Alle Rollen", ""));
       const names = new Map();
-      scripts.flatMap(script => script.versions.flatMap(version => version.characters)).forEach(character => {
+      scripts.flatMap(script => script.versions.flatMap(version => rolesByVersion.get(version))).forEach(character => {
         const id = character.id || character.name;
         if (id) names.set(id, character.name || id);
       });
@@ -142,17 +159,17 @@ class ScriptLibrary extends HTMLElement {
       const render = () => {
         const query = search.value.trim().toLocaleLowerCase();
         const matches = scripts.filter(script => {
-          const version = selected.get(script.id);
+          const version = selected.get(script);
           return [script.name, script.author, version.version]
             .some(value => String(value).toLocaleLowerCase().includes(query)) &&
             (!tag.value || script.tags.includes(tag.value)) &&
-            (!role.value || version.characters.some(character => (character.id || character.name) === role.value));
+            (!role.value || rolesByVersion.get(version).some(character => character.id === role.value));
         });
         count.textContent = `${matches.length} ${matches.length === 1 ? "Skript gefunden" : "Skripte gefunden"}`;
         list.replaceChildren();
         if (!matches.length) list.append(element("p", scripts.length ? "Keine Skripte entsprechen den Filtern." : "Es wurden noch keine Skripte hinzugefügt.", "empty"));
         for (const script of matches) {
-          const version = selected.get(script.id);
+          const version = selected.get(script);
           const card = element("article", null, "script-card");
           const content = element("div", null, "card-content");
           const heading = element("div", null, "card-heading");
@@ -161,7 +178,7 @@ class ScriptLibrary extends HTMLElement {
           link.target = "scriptview";
           heading.append(link, element("span", "von", "muted"), element("span", script.author),
             versionSelect(script, version, next => {
-            selected.set(script.id, next);
+            selected.set(script, next);
             render();
           }));
           content.append(heading, badges(script, tagConfig));

@@ -33,13 +33,12 @@ class BuildTests(unittest.TestCase):
                 build.build()
                 catalogue = json.loads((root / "dist" / "catalogue.json").read_text())
                 self.assertEqual(len(catalogue), 2)
-                self.assertNotEqual(catalogue[0]["id"], catalogue[1]["id"])
-                self.assertEqual(catalogue[0]["legacyId"], catalogue[1]["legacyId"])
-                ids = {item["author"]: item["id"] for item in catalogue}
+                self.assertTrue(all("id" not in item and "legacyId" not in item for item in catalogue))
+                identities = {(item["name"], item["author"]) for item in catalogue}
                 (scripts / "Example - Author A [Grün]").rename(scripts / "Example - Author A [Rot]")
                 build.build()
                 updated = json.loads((root / "dist" / "catalogue.json").read_text())
-                self.assertEqual({item["author"]: item["id"] for item in updated}, ids)
+                self.assertEqual({(item["name"], item["author"]) for item in updated}, identities)
                 duplicate = scripts / "Example - Author A [Gelb]"
                 duplicate.mkdir()
                 (duplicate / "2.json").write_text("[]", encoding="utf-8")
@@ -68,7 +67,6 @@ class BuildTests(unittest.TestCase):
                  patch.object(build, "SCRIPTS", root / "scripts"), \
                  patch.object(build, "ARCHIVE", root / "archive"), \
                  patch.object(build, "DIST", root / "dist"), \
-                 patch.object(build, "load_roles", return_value={}), \
                  self.assertRaisesRegex(ValueError, "Invalid script folder"):
                 build.build()
             self.assertFalse((root / "dist" / "catalogue.json").exists())
@@ -114,7 +112,6 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual([v["version"] for v in catalogue[0]["versions"]], ["1", "beta"])
                 self.assertEqual([v["json"][0]["name"] for v in catalogue[0]["versions"]], ["Old name", "New name"])
                 self.assertEqual([v["json"][0]["author"] for v in catalogue[0]["versions"]], ["1.json", "beta.json"])
-                group_id = catalogue[0]["id"]
                 (scripts / "2.json").write_text("[]", encoding="utf-8")
                 (scripts / "3.json").write_text(json.dumps([
                     {"id": "_meta", "name": "", "author": ""}
@@ -127,7 +124,7 @@ class BuildTests(unittest.TestCase):
                 ]), encoding="utf-8")
                 build.build()
                 result = json.loads((root / "dist" / "catalogue.json").read_text())[0]
-                self.assertEqual(result["id"], group_id)
+                self.assertEqual((result["name"], result["author"]), ("Example", "Folder Author"))
                 for version in result["versions"]:
                     if version["version"] in ("2", "3"):
                         self.assertFalse(any(item.get("name") or item.get("author") for item in version["json"]))
@@ -136,24 +133,23 @@ class BuildTests(unittest.TestCase):
                     elif version["version"] == "5":
                         self.assertEqual(version["json"][0], {"id": "_meta", "author": "JSON Author"})
 
-    def test_role_catalogue_cache_is_refreshed_and_used_on_download_failure(self):
+    def test_role_catalogue_refresh_and_cached_fallback(self):
         with tempfile.TemporaryDirectory() as directory, \
              patch.object(build, "ROOT", Path(directory)), \
              patch.object(build, "fetch") as fetch:
             cache = Path(directory) / "role-catalogue.json"
-            data = b'[{"id": "washerwoman", "name": "Washerwoman"}]'
-            fetch.return_value = data
+            original = b'[{"id":"washerwoman","name":"Washerwoman"}]'
+            fetch.return_value = original
             expected = build.load_roles()
-            self.assertEqual(cache.read_bytes(), data)
-            for failure in (TimeoutError("timed out"), b"invalid JSON", b'{"error": "unavailable"}'):
+            self.assertEqual(cache.read_bytes(), original)
+            for failure in (TimeoutError("timed out"), b"invalid JSON", b'{"error":"unavailable"}'):
                 fetch.side_effect = failure if isinstance(failure, Exception) else None
                 fetch.return_value = failure
-                with self.subTest(failure=failure), self.assertLogs("build", level="WARNING") as logs:
+                with self.subTest(failure=failure), self.assertLogs("build", level="WARNING"):
                     self.assertEqual(build.load_roles(), expected)
-                self.assertIn("using stale cached version", "\n".join(logs.output))
-                self.assertEqual(cache.read_bytes(), data)
+                self.assertEqual(cache.read_bytes(), original)
             fetch.side_effect = None
-            fetch.return_value = b'[{"id": "washerwoman", "name": "Updated"}]'
+            fetch.return_value = b'[{"id":"washerwoman","name":"Updated"}]'
             self.assertEqual(build.load_roles()["washerwoman"]["name"], "Updated")
             self.assertEqual(cache.read_bytes(), fetch.return_value)
 
@@ -163,11 +159,35 @@ class BuildTests(unittest.TestCase):
              patch.object(build, "fetch", side_effect=TimeoutError("timed out")):
             with self.assertRaises(TimeoutError):
                 build.load_roles()
-            cache = Path(directory) / "role-catalogue.json"
-            cache.write_bytes(b"invalid JSON")
+            (Path(directory) / "role-catalogue.json").write_bytes(b"invalid JSON")
             with self.assertLogs("build", level="WARNING"), self.assertRaises(ValueError):
                 build.load_roles()
-            self.assertEqual(cache.read_bytes(), b"invalid JSON")
+
+    def test_build_uses_fresh_then_cached_official_names_without_role_details(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            shutil.copytree(build.ROOT / "site", root / "site")
+            scripts = root / "scripts" / "Example - Author"
+            scripts.mkdir(parents=True)
+            (scripts / "1.json").write_text('["washerwoman"]', encoding="utf-8")
+            data = b'[{"id":"washerwoman","name":"Fresh Name","ability":"Not needed"}]'
+            with patch.object(build, "ROOT", root), \
+                 patch.object(build, "SCRIPTS", root / "scripts"), \
+                 patch.object(build, "ARCHIVE", root / "archive"), \
+                 patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "fetch", return_value=data) as fetch:
+                build.build()
+                fetch.assert_called_once_with(build.ROLES_URL, 5 * 1024 * 1024)
+                self.assertEqual(json.loads((root / "dist" / "role-names.json").read_text()),
+                                 {"washerwoman": "Fresh Name"})
+                catalogue = json.loads((root / "dist" / "catalogue.json").read_text())
+                self.assertEqual(catalogue[0]["versions"][0]["json"], ["washerwoman"])
+                self.assertNotIn("characters", catalogue[0]["versions"][0])
+                fetch.side_effect = TimeoutError("offline")
+                with self.assertLogs("build", level="WARNING"):
+                    build.build()
+                self.assertEqual(json.loads((root / "dist" / "role-names.json").read_text()),
+                                 {"washerwoman": "Fresh Name"})
 
     def test_build_archives_images_and_resolves_roles(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -184,24 +204,26 @@ class BuildTests(unittest.TestCase):
                 {"id": "custom", "name": "Custom", "team": "demon", "ability": "Ability", "image": [url]},
             ]
             (scripts / "2.json").write_text(json.dumps(script), encoding="utf-8")
-            roles = [{"id": "washerwoman", "name": "Washerwoman", "team": "townsfolk", "ability": "Knows a role."}]
             png = b"\x89PNG\r\n\x1a\nexample"
             svg = (b'<?xml version="1.0"?><!DOCTYPE svg><svg xmlns="http://www.w3.org/2000/svg">'
                    b'<image href="https://example.com/texture.png"/></svg>')
 
             def fetch(url, limit, image=False):
-                return (svg if url == svg_url else png) if image else json.dumps(roles).encode()
+                self.assertTrue(image)
+                return svg if url == svg_url else png
 
             with patch.object(build, "ROOT", root), \
                  patch.object(build, "SCRIPTS", root / "scripts"), \
                  patch.object(build, "ARCHIVE", root / "archive"), \
                  patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "load_roles", return_value={
+                     "washerwoman": {"id": "washerwoman", "name": "Washerwoman", "ability": "unneeded"}
+                 }), \
                  patch.object(build, "fetch", side_effect=fetch) as mocked_fetch:
                 with self.assertLogs("build", level="INFO") as logs:
                     build.build()
                 output = "\n".join(logs.output)
                 self.assertIn("Found 1 scripts", output)
-                self.assertIn("Downloading official role catalogue", output)
                 self.assertIn("Processing script 1/1:", output)
                 self.assertIn("Downloading image: example.com/background.svg", output)
                 self.assertIn("Built 1 scripts", output)
@@ -209,7 +231,9 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual((group["name"], group["tags"]), ("Example", ["Grün", "Homebrew"]))
                 result = group["versions"][0]
                 self.assertEqual(result["version"], "2")
-                self.assertEqual(result["characters"][0]["ability"], "Knows a role.")
+                self.assertNotIn("characters", result)
+                self.assertEqual(json.loads((root / "dist" / "role-names.json").read_text()),
+                                 {"washerwoman": "Washerwoman"})
                 archived = result["json"][0]["logo"]
                 raw_prefix = "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/"
                 self.assertTrue(archived.startswith(raw_prefix))
@@ -217,7 +241,6 @@ class BuildTests(unittest.TestCase):
                 encoded = result["viewerUrl"].split("/")[-2]
                 decoded = json.loads(zlib.decompress(base64.urlsafe_b64decode(encoded), wbits=-15))
                 self.assertEqual(decoded, result["json"])
-                self.assertEqual(result["characters"][1]["image"], [archived])
                 self.assertFalse((root / "dist" / "script.html").exists())
                 self.assertEqual(json.loads((root / "dist" / "tags.json").read_text()),
                                  json.loads((root / "site" / "tags.json").read_text()))
@@ -226,15 +249,14 @@ class BuildTests(unittest.TestCase):
                 self.assertTrue(background.endswith(".svg"))
                 self.assertEqual((root / "archive" / background.rsplit("/", 1)[-1]).read_bytes(), svg)
                 self.assertFalse((root / "dist" / "image-archive").exists())
-                self.assertEqual(mocked_fetch.call_count, 3)
-                mocked_fetch.side_effect = TimeoutError("Role catalogue download timed out")
+                self.assertEqual(mocked_fetch.call_count, 2)
+                mocked_fetch.side_effect = TimeoutError("Unexpected network request")
                 with self.assertLogs("build", level="INFO") as logs:
                     build.build()
                 self.assertIn("Using archived image: example.com/background.svg", "\n".join(logs.output))
-                self.assertIn("using stale cached version", "\n".join(logs.output))
                 result = json.loads((root / "dist" / "catalogue.json").read_text())[0]["versions"][0]
-                self.assertEqual(result["characters"][0]["ability"], "Knows a role.")
-                self.assertEqual(mocked_fetch.call_count, 4)
+                self.assertNotIn("characters", result)
+                self.assertEqual(mocked_fetch.call_count, 2)
 
     def test_cli_logs_download_and_full_chained_traceback(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -309,12 +331,13 @@ build.main()
                  patch.object(build, "SCRIPTS", scripts), \
                  patch.object(build, "ARCHIVE", root / "archive"), \
                  patch.object(build, "DIST", root / "dist"), \
+                 patch.object(build, "load_roles", return_value={}), \
                  patch.object(build, "fetch", side_effect=fetch) as mocked_fetch:
                 with self.assertLogs("build", level="INFO") as logs, \
                      self.assertRaisesRegex(ValueError, r"2 image\(s\) could not be archived"):
                     build.build()
                 self.assertEqual([call.args[0] for call in mocked_fetch.call_args_list],
-                                 [build.ROLES_URL, logo, failed,
+                                 [logo, failed,
                                   "https://wsrv.nl/?url=" + quote(failed, safe=""),
                                   invalid, "https://wsrv.nl/?url=" + quote(invalid, safe=""),
                                   character, later])
@@ -326,7 +349,7 @@ build.main()
                 mocked_fetch.side_effect = lambda url, limit, image=False: png if image else b"[]"
                 build.build()
                 self.assertEqual([call.args[0] for call in mocked_fetch.call_args_list],
-                                 [build.ROLES_URL, failed, invalid])
+                                 [failed, invalid])
                 self.assertEqual(len(list((root / "archive").glob("*.png"))), 5)
                 self.assertFalse((root / "dist" / "image-archive").exists())
                 self.assertEqual(len(json.loads((root / "dist" / "catalogue.json").read_text())), 2)

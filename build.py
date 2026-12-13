@@ -194,9 +194,8 @@ def build():
             if path.is_dir():
                 folders[path.name] = parse_script_folder(path.name)
     logger.info("Found %d scripts", len(paths))
-    roles = {}
-    if paths:
-        roles = load_roles()
+    roles = load_roles() if paths else {}
+    role_names = {id: role["name"] for id, role in roles.items() if role.get("name")}
     catalogue = {}
     image_errors = []
     for index, path in enumerate(paths, 1):
@@ -211,26 +210,15 @@ def build():
             if not isinstance(script, list):
                 raise ValueError("Expected a JSON array")
             image_errors.extend(archive_script_images(script, Path("scripts") / path.relative_to(SCRIPTS)))
-            characters = []
-            for item in script:
-                if isinstance(item, str):
-                    role = roles.get(item, {"id": item, "name": item})
-                elif isinstance(item, dict) and item.get("id") != "_meta":
-                    role = {**roles.get(item.get("id"), {}), **item}
-                else:
-                    continue
-                characters.append(role)
-            identity = json.dumps([name, author], ensure_ascii=False, separators=(",", ":"))
-            key = hashlib.sha256(identity.encode()).hexdigest()[:20]
-            if any(existing["id"] == key for other, existing in catalogue.items() if other != folder):
+            if any(existing["name"] == name and existing["author"] == author
+                   for other, existing in catalogue.items() if other != folder):
                 raise ValueError(f"Multiple folders have the script name {name!r} and author {author!r}")
             group = catalogue.setdefault(folder, {
-                "id": key, "legacyId": hashlib.sha256(name.encode()).hexdigest()[:20],
                 "name": name, "author": author, "tags": tags, "versions": [],
             })
             group["versions"].append({
                 "version": path.stem,
-                "characters": characters, "json": script, "viewerUrl": script_viewer_url(script),
+                "json": script, "viewerUrl": script_viewer_url(script),
             })
         except Exception as error:
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
@@ -238,7 +226,10 @@ def build():
         raise ValueError(f"{len(image_errors)} image(s) could not be archived:\n" + "\n".join(image_errors))
     catalogue = sorted(catalogue.values(), key=lambda item: (item["name"].casefold(), item["author"].casefold()))
     logger.info("Writing catalogue")
-    (DIST / "catalogue.json").write_text(json.dumps(catalogue, ensure_ascii=False), encoding="utf-8")
+    (DIST / "catalogue.json").write_text(
+        json.dumps(catalogue, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+    (DIST / "role-names.json").write_text(
+        json.dumps(role_names, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     logger.info("Built %d scripts in %s", len(catalogue), DIST)
 
 

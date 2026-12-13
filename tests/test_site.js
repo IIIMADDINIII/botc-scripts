@@ -31,7 +31,7 @@ function all(node, predicate) {
   return [node, ...node.children.flatMap(child => all(child, predicate))].filter(predicate);
 }
 
-function setup(scripts, storage = new Map(), query = "", tags = {}) {
+function setup(scripts, storage = new Map(), query = "", tags = {}, roleNames = {}) {
   const classes = {};
   const clipboard = [];
   const listeners = new Map();
@@ -51,7 +51,8 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
     removeEventListener: (name, callback) => listeners.get(name)?.delete(callback),
   };
   const context = {
-    fetch: async path => ({ok: true, json: async () => path === "tags.json" ? tags : scripts}),
+    fetch: async path => ({ok: true, json: async () => path === "tags.json" ? tags :
+      path === "role-names.json" ? roleNames : scripts}),
     HTMLElement: Node,
     document: {createElement: tag => new Node(tag)},
     customElements: {define: (name, value) => { classes[name] = value; }},
@@ -90,12 +91,12 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
 }
 
 const version = (number, character) => ({
-  version: number, json: [number],
+  version: number, json: character ? [character] : [number],
   viewerUrl: `https://botc-script-viewer.sthom.kiwi/json/${number}/`,
-  characters: character ? [{id: character, name: character}] : [],
 });
+const storageKey = script => `script-version:${JSON.stringify([script.name, script.author])}`;
 const script = {
-  id: "example", name: "Beispiel", author: "Ordnerautor", tags: ["Grün", "Test"],
+  name: "Beispiel", author: "Ordnerautor", tags: ["Grün", "Test"],
   versions: [version("1.9", "old"), version("1.10", "new"),
     version("1.10.0.1"), version("beta")],
 };
@@ -117,7 +118,7 @@ test("groups versions, links to the selected external viewer and persists manual
   assert.deepEqual(select.children.map(option => option.value), ["1.10", "1.9", "beta", "1.10.0.1"]);
   select.value = "beta";
   select.dispatch("change");
-  assert.equal(storage.get("script-version:example"), "beta");
+  assert.equal(storage.get(storageKey(script)), "beta");
   assert.equal(find(library, node => node.className === "card-link").href, script.versions[3].viewerUrl);
   assert.equal(find(library, node => node.className === "card-link").target, "scriptview");
   await find(library, node => node.className === "copy").dispatch("click");
@@ -126,7 +127,7 @@ test("groups versions, links to the selected external viewer and persists manual
   await next.connectedCallback();
   assert.equal(find(next, node => node.className === "version-select").value, "beta");
   assert.equal(find(next, node => node.className === "card-link").href, script.versions[3].viewerUrl);
-  storage.set("script-version:example", "removed");
+  storage.set(storageKey(script), "removed");
   const fallback = new (setup([script], storage).classes["script-library"])();
   await fallback.connectedCallback();
   assert.equal(find(fallback, node => node.className === "version-select").value, "1.10");
@@ -140,7 +141,7 @@ test("list metadata and search use only folder values regardless of selected ver
   ]};
   const current = {...version("2"), json: [{id: "_meta", name: "Neuer Name", author: "Neuer Autor"}]};
   const named = {...script, versions: [old, current]};
-  const storage = new Map([["script-version:example", "1"]]);
+  const storage = new Map([[storageKey(named), "1"]]);
   const {classes, clipboard} = setup([named], storage);
   const library = new classes["script-library"]();
   await library.connectedCallback();
@@ -168,10 +169,10 @@ test("list metadata and search use only folder values regardless of selected ver
 });
 
 test("same-named scripts retain independent viewer links and version preferences", async () => {
-  const first = {...script, id: "first", legacyId: "old", author: "Autor A"};
-  const second = {...script, id: "second", legacyId: "old", author: "Autor B",
+  const first = {...script, author: "Autor A"};
+  const second = {...script, author: "Autor B",
     versions: script.versions.map(item => ({...item, viewerUrl: `${item.viewerUrl}?other`}))};
-  const storage = new Map([["script-version:old", "beta"]]);
+  const storage = new Map();
   const {classes} = setup([first, second], storage);
   const library = new classes["script-library"]();
   await library.connectedCallback();
@@ -184,21 +185,25 @@ test("same-named scripts retain independent viewer links and version preferences
   const links = all(library, node => node.className === "card-link");
   assert.deepEqual(links.map(link => link.href), [first.versions[0].viewerUrl, second.versions[1].viewerUrl]);
   assert.deepEqual(links.map(link => link.target), ["scriptview", "scriptview"]);
-  assert.equal(storage.get("script-version:first"), "1.9");
-  assert.equal(storage.has("script-version:second"), false);
+  assert.equal(storage.get(storageKey(first)), "1.9");
+  assert.equal(storage.has(storageKey(second)), false);
 });
 
-test("unique legacy stored preferences migrate to the author-specific identity", async () => {
-  const migrated = {...script, id: "new", legacyId: "old"};
-  const storage = new Map([["script-version:old", "beta"]]);
-  const {classes} = setup([migrated], storage);
+test("version preference keys distinguish names and authors with separators and Unicode", async () => {
+  const first = {...script, name: "A, B", author: "C"};
+  const second = {...script, name: "A", author: "B, C"};
+  const third = {...script, name: 'Ä "Name"', author: "人"};
+  const storage = new Map([[storageKey(first), "beta"], [storageKey(third), "1.9"]]);
+  const {classes} = setup([first, second, third], storage);
   const library = new classes["script-library"]();
   await library.connectedCallback();
-  const select = find(library, node => node.className === "version-select");
-  assert.equal(select.value, "beta");
-  select.value = "1.9";
-  select.dispatch("change");
-  assert.equal(storage.get("script-version:new"), "1.9");
+  const selects = all(library, node => node.className === "version-select");
+  assert.deepEqual(selects.map(select => select.value), ["beta", "1.10", "1.9"]);
+  selects[1].value = "beta";
+  selects[1].dispatch("change");
+  assert.equal(storage.get(storageKey(first)), "beta");
+  assert.equal(storage.get(storageKey(second)), "beta");
+  assert.equal(storage.get(storageKey(third)), "1.9");
 });
 
 test("tag mappings apply in the library and filters while unmapped tags stay white", async () => {
@@ -228,7 +233,7 @@ test("numeric versions sort by components with missing components treated as zer
 });
 
 test("non-numeric versions remain selectable, and tags and roles filter the selected version", async () => {
-  const other = {id: "other", name: "Andere", tags: [], versions: [version("alpha")]};
+  const other = {name: "Andere", author: "A", tags: [], versions: [version("alpha")]};
   const {classes} = setup([script, other]);
   const library = new classes["script-library"]();
   await library.connectedCallback();
@@ -242,6 +247,32 @@ test("non-numeric versions remain selectable, and tags and roles filter the sele
   role.value = "old";
   role.dispatch("input");
   assert.equal(all(library, node => node.className === "script-card").length, 0);
+});
+
+test("role filter derives official, overridden, custom and unknown names from script JSON", async () => {
+  const first = {...script, versions: [{
+    ...version("1"), json: ["washerwoman", "unknown", {id: "imp"},
+      {id: "custom", name: "Eigene Rolle", ability: "unused"}, {name: "Ohne ID"}, {id: "_meta"}],
+  }, {
+    ...version("2"), json: [{id: "washerwoman", name: "Wäscherin"}],
+  }]};
+  const {classes} = setup([first], new Map(), "", {}, {washerwoman: "Washerwoman", imp: "Imp"});
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const role = find(library, node => node.className === "filters").children[2].children[1];
+  const options = Object.fromEntries(role.children.map(option => [option.value, option.textContent]));
+  assert.equal(options.washerwoman, "Wäscherin");
+  assert.equal(options.imp, "Imp");
+  assert.equal(options.custom, "Eigene Rolle");
+  assert.equal(options.unknown, "unknown");
+  assert.equal(options["Ohne ID"], "Ohne ID");
+  assert.equal(options._meta, undefined);
+  role.value = "imp";
+  role.dispatch("input");
+  assert.equal(all(library, node => node.className === "script-card").length, 0);
+  role.value = "washerwoman";
+  role.dispatch("input");
+  assert.equal(all(library, node => node.className === "script-card").length, 1);
 });
 
 test("filter URLs restore search, tag and role through back and forward navigation", async () => {
@@ -297,7 +328,7 @@ test("filter URLs restore search, tag and role through back and forward navigati
 
 test("library initializes filters and results from a shared URL", async () => {
   const query = "?search=Ordnerautor&tag=Gr%C3%BCn&role=old";
-  const storage = new Map([["script-version:example", "1.9"]]);
+  const storage = new Map([[storageKey(script), "1.9"]]);
   const {classes, context} = setup([script], storage, query);
   const library = new classes["script-library"]();
   await library.connectedCallback();

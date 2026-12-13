@@ -36,7 +36,8 @@ keine numerische Version, wird der erste Dateiname in sortierter Reihenfolge
 ausgewählt. In der Versionsauswahl stehen numerische Versionen in absteigender
 Reihenfolge, gefolgt von den übrigen Versionsnamen in absteigender natürlicher
 Sortierung. Manuelle Auswahlen werden im lokalen Speicher des Browsers für jede
-Kombination aus Skriptname und Autor getrennt gespeichert.
+Kombination aus Skriptname und Autor getrennt gespeichert. Eine Umbenennung
+von Skript oder Autor beginnt eine neue Versionsauswahl; Tag-Änderungen nicht.
 
 Sowohl offizielle Charakter-IDs als auch vollständige benutzerdefinierte
 Charakterobjekte werden unterstützt. Skriptnamen, Charakterdetails und andere
@@ -51,7 +52,6 @@ separate JSON-URL oder ein Upload ist nicht erforderlich. Sowohl im Viewer-Link
 als auch in der kopierten JSON verweisen Bild-URLs auf archivierte Dateien unter
 `raw.githubusercontent.com`, da der Viewer nur bestimmte Bild-Hosts zulässt.
 Die eigene Skriptübersicht und ihre bisherigen `script.html`-Links entfallen.
-Alte Versionsauswahlen werden nur übernommen, wenn der Skriptname eindeutig ist.
 
 Ein Klick auf eine beliebige Stelle einer Skriptkarte öffnet die ausgewählte
 Version im externen Viewer in einem separaten Tab namens `scriptview`.
@@ -108,9 +108,10 @@ Offizielle Charakter-IDs werden vom externen Viewer aufgelöst.
 
 Führe `python3 build.py` mit Python 3 aus. Wenn Skripte vorhanden sind, lädt der
 Build den offiziellen Rollenkatalog herunter und speichert ihn in
-`role-catalogue.json`. Schlägt der Download fehl, wird der zuletzt erfolgreich
-heruntergeladene Katalog verwendet und eine Warnung zum veralteten Cache
-ausgegeben. Ohne verwendbaren Cache schlägt der Build fehl. Er protokolliert
+`role-catalogue.json`. Bei einem Download-Fehler wird der zuletzt erfolgreich
+heruntergeladene Katalog mit einer Warnung verwendet. Ohne verwendbaren Cache
+schlägt der Build fehl. Der Rollenfilter verwendet daraus erzeugte Rollennamen;
+unbekannte Rollen werden mit ihrer ID angezeigt. Der Build protokolliert
 den Fortschritt einschließlich Skriptnamen sowie Hosts und Pfaden der Bilder
 (ohne Query-Strings) und gibt bei Fehlern den vollständigen Traceback aus.
 
@@ -120,8 +121,8 @@ Für eine lokale Vorschau führe
 
 Aktiviere in den Repository-Einstellungen Pages mit **GitHub Actions** als
 Quelle. Führe nach dem Hinzufügen von Skripten im Actions-Tab **Build and
-deploy Pages** aus. Der Workflow erstellt den Standardbranch und speichert neue
-Bilder sowie den heruntergeladenen Rollenkatalog dort auch dann, wenn der Build
+deploy Pages** aus. Der Workflow speichert neue Bilder und den heruntergeladenen
+Rollenkatalog im Standardbranch auch dann, wenn der Build
 fehlschlägt. Die Bereitstellung erfolgt nur nach einem erfolgreichen Build. Bei
 einem erneuten Versuch werden bereits gespeicherte Bilder wiederverwendet und
 fehlende Bilder erneut heruntergeladen. Der Branch-Schutz muss dem Workflow
