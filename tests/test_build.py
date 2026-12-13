@@ -1,3 +1,4 @@
+import hashlib
 import json
 import os
 import shutil
@@ -5,6 +6,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from urllib.error import HTTPError
+from urllib.parse import quote
 from pathlib import Path
 from unittest.mock import patch
 
@@ -296,9 +299,9 @@ build.main()
             def fetch(url, limit, image=False):
                 if not image:
                     return b"[]"
-                if url == failed:
+                if url in (failed, "https://wsrv.nl/?url=" + quote(failed, safe="")):
                     raise TimeoutError("The read operation timed out")
-                if url == invalid:
+                if url in (invalid, "https://wsrv.nl/?url=" + quote(invalid, safe="")):
                     return b"not an image"
                 return png
 
@@ -312,7 +315,10 @@ build.main()
                      self.assertRaisesRegex(ValueError, r"2 image\(s\) could not be archived"):
                     build.build()
                 self.assertEqual([call.args[0] for call in mocked_fetch.call_args_list],
-                                 [build.ROLES_URL, logo, failed, invalid, character, later])
+                                 [build.ROLES_URL, logo, failed,
+                                  "https://wsrv.nl/?url=" + quote(failed, safe=""),
+                                  invalid, "https://wsrv.nl/?url=" + quote(invalid, safe=""),
+                                  character, later])
                 self.assertEqual(len(list((root / "archive").glob("*.png"))), 3)
                 self.assertFalse((root / "dist" / "catalogue.json").exists())
                 self.assertIn("TimeoutError: The read operation timed out", "\n".join(logs.output))
@@ -324,6 +330,48 @@ build.main()
                                  [build.ROLES_URL, failed, invalid])
                 self.assertEqual(len(list((root / "dist" / "image-archive").glob("*.png"))), 5)
                 self.assertEqual(len(json.loads((root / "dist" / "catalogue.json").read_text())), 2)
+
+    def test_image_proxy_retry_is_encoded_validated_and_cached_under_original_url(self):
+        url = "https://example.com/image?size=2&name=a%20b#fragment"
+        proxy = "https://wsrv.nl/?url=" + quote(url, safe="")
+        png = b"\x89PNG\r\n\x1a\nexample"
+        for failure in (HTTPError(url, 403, "Forbidden", None, None),
+                        TimeoutError("timed out"), b"<html>not an image</html>"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory, \
+                 patch.object(build, "ARCHIVE", Path(directory)), \
+                 patch.object(build, "fetch", side_effect=[failure, png]) as fetch, \
+                 self.assertLogs("build", level="WARNING") as logs:
+                archived = build.archive_image(url, "https://site.example")
+                filename = hashlib.sha256(url.encode()).hexdigest() + ".png"
+                self.assertEqual(archived, "https://site.example/image-archive/" + filename)
+                self.assertEqual((Path(directory) / filename).read_bytes(), png)
+                self.assertEqual(fetch.call_args_list, [
+                    unittest.mock.call(url, 10 * 1024 * 1024, image=True),
+                    unittest.mock.call(proxy, 10 * 1024 * 1024, image=True),
+                ])
+                self.assertIn("retrying via wsrv.nl", "\n".join(logs.output))
+                self.assertEqual(build.archive_image(url, "https://site.example"), archived)
+                self.assertEqual(fetch.call_count, 2)
+
+    def test_image_proxy_failure_is_not_archived_or_retried_again(self):
+        for failure in (HTTPError("https://wsrv.nl/", 502, "Bad Gateway", None, None),
+                        b"not an image"):
+            with self.subTest(failure=failure), tempfile.TemporaryDirectory() as directory, \
+                 patch.object(build, "ARCHIVE", Path(directory)), \
+                 patch.object(build, "fetch", side_effect=[b"invalid", failure]) as fetch, \
+                 self.assertLogs("build", level="WARNING"):
+                with self.assertRaises((HTTPError, ValueError)):
+                    build.archive_image("https://example.com/image", "https://site.example")
+                self.assertEqual(fetch.call_count, 2)
+                self.assertFalse(list(Path(directory).glob("*")))
+
+    def test_image_download_validation_errors_do_not_use_proxy(self):
+        with tempfile.TemporaryDirectory() as directory, \
+             patch.object(build, "ARCHIVE", Path(directory)), \
+             patch.object(build, "fetch", side_effect=ValueError("Image host must resolve to public addresses")) as fetch, \
+             self.assertRaisesRegex(ValueError, "public addresses"):
+            build.archive_image("http://127.0.0.1/image.png", "https://site.example")
+        self.assertEqual(fetch.call_count, 1)
 
     def test_rejects_private_image_hosts_and_non_images(self):
         with self.assertRaises(ValueError):

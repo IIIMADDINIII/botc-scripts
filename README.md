@@ -82,8 +82,15 @@ ohne Inhaltsprüfung oder Bereinigung archiviert. Verwende nur SVGs aus
 vertrauenswürdigen Quellen: Archivierte Dateien werden vom Ursprung der Website
 ausgeliefert und können aktive Inhalte enthalten.
 
-Nicht verfügbare oder nicht unterstützte Bilder werden mit ihrem vollständigen
-Fehler-Traceback protokolliert. Der Build versucht zunächst, die übrigen Bilder
+Bei Download-Fehlern oder nicht unterstützten Bilddaten wird der Download einmal
+über den Bildproxy `https://wsrv.nl/?url=` wiederholt. Dabei wird die vollständige
+Original-URL an wsrv.nl übermittelt. Für die Proxy-Antwort gelten dieselben
+Bildformate und dieselbe Größenbegrenzung; archiviert wird sie unter dem
+Schlüssel der Original-URL. Ungültige oder nicht öffentliche URLs werden nicht
+über den Proxy erneut versucht.
+
+Fehlgeschlagene Versuche werden mit ihrem vollständigen Fehler-Traceback
+protokolliert. Der Build versucht zunächst, die übrigen Bilder
 herunterzuladen, schlägt anschließend aber fehl, wenn Bilder nicht archiviert
 werden konnten, statt defekte Links zu veröffentlichen. Archivierte Bilder
 bleiben auch nach dem Entfernen eines Skripts erhalten. Der Workflow committet

@@ -111,8 +111,23 @@ def archive_image(url, base_url):
         image = existing[0]
     else:
         logger.info("Downloading image: %s%s", parsed.hostname, parsed.path)
-        data = fetch(url, 10 * 1024 * 1024, image=True)
-        image = ARCHIVE / (key + image_extension(data))
+        try:
+            data = fetch(url, 10 * 1024 * 1024, image=True)
+        except (OSError, http.client.HTTPException):
+            logger.warning("Image download failed; retrying via wsrv.nl: %s%s",
+                           parsed.hostname, parsed.path, exc_info=True)
+            data = None
+        if data is not None:
+            try:
+                extension = image_extension(data)
+            except ValueError:
+                logger.warning("Unsupported image data; retrying via wsrv.nl: %s%s",
+                               parsed.hostname, parsed.path, exc_info=True)
+                data = None
+        if data is None:
+            data = fetch("https://wsrv.nl/?url=" + quote(url, safe=""), 10 * 1024 * 1024, image=True)
+            extension = image_extension(data)
+        image = ARCHIVE / (key + extension)
         image.write_bytes(data)
     return f"{base_url}/image-archive/{image.name}"
 
