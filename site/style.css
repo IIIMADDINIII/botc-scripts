@@ -4,7 +4,7 @@
 * { box-sizing: border-box; }
 body { margin: 0; }
 .site-header { background: radial-gradient(ellipse at top, #503330, #211d21 70%); padding: 1rem max(1.5rem, calc((100% - 1100px) / 2)); border-bottom: 1px solid #6b5144; }
-.site-header h1 { font: 700 clamp(1.4rem, 4vw, 2rem) Cinzel, serif; margin: .2rem 0; }
+.site-header h1 { font: 700 clamp(1.4rem, 4vw, 2rem) Cinzel, serif; margin: .2rem 0; text-align: center; }
 main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; min-height: 55vh; }
 .filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; }
 label span { display: block; margin-bottom: .35rem; font-weight: 700; color: #d3c4b1; }
