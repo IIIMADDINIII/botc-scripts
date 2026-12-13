@@ -126,6 +126,7 @@ werden als variable Schriftdateien aus `site/fonts/` selbst gehostet und im
 HTML vorgeladen. Die eingebetteten `@font-face`-Regeln verwenden
 `font-display: swap`; Anfragen an Google Fonts entfallen. Der Build kopiert
 die Schriftdateien und ihre SIL-Open-Font-Lizenzen nach `dist/fonts/`.
+Das Uhrturm-Favicon aus `site/favicon.svg` wird ebenfalls in den Build kopiert.
 Cinzel stammt aus [Google Fonts](https://github.com/google/fonts/tree/main/ofl/cinzel),
 Source Sans 3 aus [Adobe Source Sans](https://github.com/adobe-fonts/source-sans/tree/release/WOFF2/VF).
 

@@ -31,6 +31,9 @@ class BuildTests(unittest.TestCase):
             self.assertNotIn('src="app.js"', html)
             self.assertFalse((root / "dist" / "style.css").exists())
             self.assertFalse((root / "dist" / "app.js").exists())
+            self.assertIn('<link rel="icon" href="favicon.svg" type="image/svg+xml" sizes="any">', html)
+            self.assertEqual((root / "dist" / "favicon.svg").read_bytes(),
+                             (root / "site" / "favicon.svg").read_bytes())
             for filename, signature in (("cinzel-variable.ttf", b"\x00\x01\x00\x00"),
                                         ("source-sans-3-variable.woff2", b"wOF2")):
                 font = (root / "dist" / "fonts" / filename).read_bytes()
@@ -280,7 +283,7 @@ class BuildTests(unittest.TestCase):
             (root / "scripts" / "example - Author").mkdir(parents=True)
             (root / "site").mkdir()
             (root / "site" / "fonts").mkdir()
-            for name in ("index.html", "app.js", "style.css", "tags.json"):
+            for name in ("index.html", "app.js", "style.css", "tags.json", "favicon.svg"):
                 (root / "site" / name).write_text("{}" if name == "tags.json" else "", encoding="utf-8")
             (root / "scripts" / "example - Author" / "1.json").write_text(json.dumps([
                 {"id": "_meta", "background": "https://example.com/image.svg?token=secret"}
