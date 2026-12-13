@@ -2,6 +2,7 @@ const assert = require("node:assert/strict");
 const fs = require("node:fs");
 const test = require("node:test");
 const vm = require("node:vm");
+const {inflateRawSync} = require("node:zlib");
 
 class Node {
   constructor(tag = "") {
@@ -34,6 +35,7 @@ function all(node, predicate) {
 function setup(scripts, storage = new Map(), query = "", tags = {}, roleNames = {}) {
   const classes = {};
   const clipboard = [];
+  const requests = [];
   const listeners = new Map();
   const entries = [new URL(`/${query}`, "http://localhost")];
   let position = 0;
@@ -51,8 +53,11 @@ function setup(scripts, storage = new Map(), query = "", tags = {}, roleNames = 
     removeEventListener: (name, callback) => listeners.get(name)?.delete(callback),
   };
   const context = {
-    fetch: async path => ({ok: true, json: async () => path === "tags.json" ? tags :
-      path === "role-names.json" ? roleNames : scripts}),
+    fetch: async path => {
+      requests.push(path);
+      return {ok: true, json: async () => ({scripts, tags, roleNames})};
+    },
+    Blob, CompressionStream, Response, btoa,
     HTMLElement: Node,
     document: {createElement: tag => new Node(tag)},
     customElements: {define: (name, value) => { classes[name] = value; }},
@@ -87,13 +92,17 @@ function setup(scripts, storage = new Map(), query = "", tags = {}, roleNames = 
     URLSearchParams, console, setTimeout: () => {},
   };
   vm.runInNewContext(fs.readFileSync("site/app.js", "utf8"), context);
-  return {classes, clipboard, context};
+  return {classes, clipboard, context, requests};
 }
 
 const version = (number, character) => ({
   version: number, json: character ? [character] : [number],
-  viewerUrl: `https://botc-script-viewer.sthom.kiwi/json/${number}/`,
 });
+function assertViewerLink(link, version) {
+  assert.match(link.href, /^https:\/\/botc-script-viewer\.sthom\.kiwi\/json\/[A-Za-z0-9_-]+=*\/$/);
+  const encoded = link.href.split("/").at(-2);
+  assert.deepEqual(JSON.parse(inflateRawSync(Buffer.from(encoded, "base64url")).toString("utf8")), version.json);
+}
 const storageKey = script => `script-version:${JSON.stringify([script.name, script.author])}`;
 const script = {
   name: "Beispiel", author: "Ordnerautor", tags: ["Grün", "Test"],
@@ -101,15 +110,43 @@ const script = {
     version("1.10.0.1"), version("beta")],
 };
 
+test("viewer URLs round-trip empty and full Unicode script JSON", async () => {
+  for (const json of [[], [
+    {id: "_meta", name: "Grüne Rätsel & #1?", author: "Änne 🦉",
+      bootlegger: ["Eine Sonderregel"], version: "beta"},
+    "washerwoman",
+    {id: "custom", name: "Eigene Rolle", ability: "Prüfe <>&?/\"",
+      image: ["https://example.com/a.png", "https://example.com/b.svg"]},
+  ]]) {
+    const selected = {version: "1", json};
+    const {classes} = setup([{...script, versions: [selected]}]);
+    const library = new classes["script-library"]();
+    await library.connectedCallback();
+    assertViewerLink(find(library, node => node.className === "card-link"), selected);
+  }
+});
+
+test("compression failures are displayed instead of rendering broken viewer links", async () => {
+  const {classes, context} = setup([script]);
+  context.CompressionStream = class {
+    constructor() { throw new Error("Raw DEFLATE unavailable"); }
+  };
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  assert.equal(library.textContent, "Raw DEFLATE unavailable");
+  assert.equal(all(library, node => node.className === "card-link").length, 0);
+});
+
 test("groups versions, links to the selected external viewer and persists manual selections", async () => {
   const storage = new Map();
-  const {classes, clipboard} = setup([script], storage);
+  const {classes, clipboard, requests} = setup([script], storage);
   const library = new classes["script-library"]();
   await library.connectedCallback();
   assert.equal(all(library, node => node.className === "script-card").length, 1);
   let select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1.10");
-  assert.equal(find(library, node => node.className === "card-link").href, script.versions[1].viewerUrl);
+  assert.deepEqual(requests, ["catalogue.json"]);
+  assertViewerLink(find(library, node => node.className === "card-link"), script.versions[1]);
   assert.equal(find(library, node => node.className === "card-link").target, "scriptview");
   const heading = find(library, node => node.className === "card-heading");
   assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Ordnerautor"]);
@@ -119,14 +156,14 @@ test("groups versions, links to the selected external viewer and persists manual
   select.value = "beta";
   select.dispatch("change");
   assert.equal(storage.get(storageKey(script)), "beta");
-  assert.equal(find(library, node => node.className === "card-link").href, script.versions[3].viewerUrl);
+  assertViewerLink(find(library, node => node.className === "card-link"), script.versions[3]);
   assert.equal(find(library, node => node.className === "card-link").target, "scriptview");
   await find(library, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], ["beta"]);
   const next = new (setup([script], storage).classes["script-library"])();
   await next.connectedCallback();
   assert.equal(find(next, node => node.className === "version-select").value, "beta");
-  assert.equal(find(next, node => node.className === "card-link").href, script.versions[3].viewerUrl);
+  assertViewerLink(find(next, node => node.className === "card-link"), script.versions[3]);
   storage.set(storageKey(script), "removed");
   const fallback = new (setup([script], storage).classes["script-library"])();
   await fallback.connectedCallback();
@@ -149,12 +186,12 @@ test("list metadata and search use only folder values regardless of selected ver
   assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Ordnerautor"]);
   const select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1");
-  assert.equal(find(library, node => node.className === "card-link").href, old.viewerUrl);
+  assertViewerLink(find(library, node => node.className === "card-link"), old);
   await find(library, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], old.json);
   select.value = "2";
   select.dispatch("change");
-  assert.equal(find(library, node => node.className === "card-link").href, current.viewerUrl);
+  assertViewerLink(find(library, node => node.className === "card-link"), current);
   const search = find(library, node => node.type === "search");
   for (const query of ["Beispiel", "Ordnerautor"]) {
     search.value = query;
@@ -171,7 +208,7 @@ test("list metadata and search use only folder values regardless of selected ver
 test("same-named scripts retain independent viewer links and version preferences", async () => {
   const first = {...script, author: "Autor A"};
   const second = {...script, author: "Autor B",
-    versions: script.versions.map(item => ({...item, viewerUrl: `${item.viewerUrl}?other`}))};
+    versions: script.versions.map(item => ({...item, json: [{id: "_meta", author: "Autor B"}, ...item.json]}))};
   const storage = new Map();
   const {classes} = setup([first, second], storage);
   const library = new classes["script-library"]();
@@ -183,7 +220,8 @@ test("same-named scripts retain independent viewer links and version preferences
   selects = all(library, node => node.className === "version-select");
   assert.deepEqual(selects.map(select => select.value), ["1.9", "1.10"]);
   const links = all(library, node => node.className === "card-link");
-  assert.deepEqual(links.map(link => link.href), [first.versions[0].viewerUrl, second.versions[1].viewerUrl]);
+  assertViewerLink(links[0], first.versions[0]);
+  assertViewerLink(links[1], second.versions[1]);
   assert.deepEqual(links.map(link => link.target), ["scriptview", "scriptview"]);
   assert.equal(storage.get(storageKey(first)), "1.9");
   assert.equal(storage.has(storageKey(second)), false);

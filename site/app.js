@@ -1,8 +1,16 @@
-const libraryData = Promise.all(["catalogue.json", "tags.json", "role-names.json"].map(async path => {
-  const response = await fetch(path);
-  if (!response.ok) throw new Error(`Die Datei ${path} konnte nicht geladen werden.`);
+const libraryData = fetch("catalogue.json").then(response => {
+  if (!response.ok) throw new Error("Die Datei catalogue.json konnte nicht geladen werden.");
   return response.json();
-}));
+});
+
+async function scriptViewerUrl(script) {
+  const stream = new Blob([JSON.stringify(script)]).stream()
+    .pipeThrough(new CompressionStream("deflate-raw"));
+  const compressed = new Uint8Array(await new Response(stream).arrayBuffer());
+  const encoded = btoa(Array.from(compressed, byte => String.fromCharCode(byte)).join(""))
+    .replaceAll("+", "-").replaceAll("/", "_");
+  return `https://botc-script-viewer.sthom.kiwi/json/${encoded}/`;
+}
 
 function element(tag, text, className) {
   const node = document.createElement(tag);
@@ -130,7 +138,9 @@ class ScriptLibrary extends HTMLElement {
 
   async connectedCallback() {
     try {
-      const [scripts, tagConfig, roleNames] = await libraryData;
+      const {scripts, tags: tagConfig, roleNames} = await libraryData;
+      const viewerUrls = new Map(await Promise.all(scripts.flatMap(script =>
+        script.versions.map(async version => [version, await scriptViewerUrl(version.json)]))));
       const rolesByVersion = new Map(scripts.flatMap(script => script.versions.map(version =>
         [version, scriptRoles(version, roleNames)])));
       const selected = new Map(scripts.map(script => [script, savedVersion(script) || defaultVersion(script)]));
@@ -174,7 +184,7 @@ class ScriptLibrary extends HTMLElement {
           const content = element("div", null, "card-content");
           const heading = element("div", null, "card-heading");
           const link = element("a", script.name, "card-link");
-          link.href = version.viewerUrl;
+          link.href = viewerUrls.get(version);
           link.target = "scriptview";
           heading.append(link, element("span", "von", "muted"), element("span", script.author),
             versionSelect(script, version, next => {

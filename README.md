@@ -45,13 +45,15 @@ bereitgestellte Daten werden wie eingegeben angezeigt.
 
 Skriptlinks öffnen die ausgewählte Version im
 [BOTC Script Viewer](https://botc-script-viewer.sthom.kiwi/). Die vollständige
-archivierte Skript-JSON wird beim Build als UTF-8 mit Raw-DEFLATE komprimiert
+archivierte Skript-JSON wird im Browser als UTF-8 mit Raw-DEFLATE komprimiert
 und als URL-sicheres Base64 direkt in den Pfad `/json/<Daten>/` eingebettet.
 Beim Öffnen wird die JSON somit an den externen Viewer übermittelt; eine
 separate JSON-URL oder ein Upload ist nicht erforderlich. Sowohl im Viewer-Link
 als auch in der kopierten JSON verweisen Bild-URLs auf archivierte Dateien unter
 `raw.githubusercontent.com`, da der Viewer nur bestimmte Bild-Hosts zulässt.
 Die eigene Skriptübersicht und ihre bisherigen `script.html`-Links entfallen.
+Die Linkerzeugung benötigt einen aktuellen Browser mit Unterstützung für
+`CompressionStream("deflate-raw")`.
 
 Ein Klick auf eine beliebige Stelle einer Skriptkarte öffnet die ausgewählte
 Version im externen Viewer in einem separaten Tab namens `scriptview`.
@@ -114,6 +116,11 @@ schlägt der Build fehl. Der Rollenfilter verwendet daraus erzeugte Rollennamen;
 unbekannte Rollen werden mit ihrer ID angezeigt. Der Build protokolliert
 den Fortschritt einschließlich Skriptnamen sowie Hosts und Pfaden der Bilder
 (ohne Query-Strings) und gibt bei Fehlern den vollständigen Traceback aus.
+Skripte, Tag-Konfiguration und Rollennamen werden gemeinsam in `catalogue.json`
+veröffentlicht und mit einer einzigen Anfrage geladen. Viewer-URLs sind nicht
+im Katalog enthalten, sondern werden im Browser berechnet. Die Google-Fonts-
+Stylesheets werden im HTML vorgeladen und ohne Render-Blocking aktiviert;
+bis dahin werden Systemschriften verwendet.
 
 Für eine lokale Vorschau führe
 `python3 -m http.server 8000 --directory dist` aus und öffne

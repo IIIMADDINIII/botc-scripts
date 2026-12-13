@@ -1,7 +1,6 @@
 #!/usr/bin/env python3
 """Build the static catalogue from scripts/."""
 
-import base64
 import hashlib
 import http.client
 import ipaddress
@@ -13,7 +12,6 @@ import socket
 import sys
 import tempfile
 import urllib.request
-import zlib
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -172,20 +170,13 @@ def parse_script_folder(folder):
     raise ValueError(f"Invalid script folder {folder!r}: expected 'Script Name - Author [tag]'")
 
 
-def script_viewer_url(script):
-    data = json.dumps(script, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
-    compressor = zlib.compressobj(wbits=-15)
-    compressed = compressor.compress(data) + compressor.flush()
-    encoded = base64.urlsafe_b64encode(compressed).decode("ascii")
-    return f"https://botc-script-viewer.sthom.kiwi/json/{encoded}/"
-
-
 def build():
     ARCHIVE.mkdir(exist_ok=True)
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir()
-    for name in ("index.html", "app.js", "style.css", "tags.json"):
+    for name in ("index.html", "app.js", "style.css"):
         shutil.copy(ROOT / "site" / name, DIST / name)
+    tag_config = json.loads((ROOT / "site" / "tags.json").read_text(encoding="utf-8"))
 
     paths = sorted(SCRIPTS.rglob("*.json")) if SCRIPTS.exists() else []
     folders = {}
@@ -218,7 +209,7 @@ def build():
             })
             group["versions"].append({
                 "version": path.stem,
-                "json": script, "viewerUrl": script_viewer_url(script),
+                "json": script,
             })
         except Exception as error:
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
@@ -227,9 +218,8 @@ def build():
     catalogue = sorted(catalogue.values(), key=lambda item: (item["name"].casefold(), item["author"].casefold()))
     logger.info("Writing catalogue")
     (DIST / "catalogue.json").write_text(
-        json.dumps(catalogue, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
-    (DIST / "role-names.json").write_text(
-        json.dumps(role_names, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
+        json.dumps({"scripts": catalogue, "tags": tag_config, "roleNames": role_names},
+                   ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     logger.info("Built %d scripts in %s", len(catalogue), DIST)
 
 
