@@ -35,7 +35,7 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
   const classes = {};
   const clipboard = [];
   const listeners = new Map();
-  const entries = [new URL(`/script.html${query}`, "http://localhost")];
+  const entries = [new URL(`/${query}`, "http://localhost")];
   let position = 0;
   const location = {search: entries[0].search, pathname: entries[0].pathname, hash: entries[0].hash};
   const setLocation = url => {
@@ -53,7 +53,7 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
   const context = {
     fetch: async path => ({ok: true, json: async () => path === "tags.json" ? tags : scripts}),
     HTMLElement: Node,
-    document: {createElement: tag => new Node(tag), title: ""},
+    document: {createElement: tag => new Node(tag)},
     customElements: {define: (name, value) => { classes[name] = value; }},
     Option: class extends Node {
       constructor(text, value) { super("option"); this.textContent = text; this.value = value; }
@@ -66,13 +66,7 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
     location, window,
     history: {
       state: null,
-      replaceState: (_state, _title, url) => {
-        context.url = url;
-        entries[position] = new URL(url, entries[position]);
-        setLocation(entries[position]);
-      },
       pushState: (_state, _title, url) => {
-        context.url = url;
         entries.splice(position + 1);
         entries.push(new URL(url, entries[position]));
         position++;
@@ -95,17 +89,18 @@ function setup(scripts, storage = new Map(), query = "", tags = {}) {
   return {classes, clipboard, context};
 }
 
-const version = (number, author, character) => ({
-  version: number, author, meta: {}, json: [number],
+const version = (number, character) => ({
+  version: number, json: [number],
+  viewerUrl: `https://botc-script-viewer.sthom.kiwi/json/${number}/`,
   characters: character ? [{id: character, name: character}] : [],
 });
 const script = {
   id: "example", name: "Beispiel", author: "Ordnerautor", tags: ["Grün", "Test"],
-  versions: [version("1.9", "Alt", "old"), version("1.10", "Neu", "new"),
-    version("1.10.0.1", "Ungültig"), version("beta", "Beta")],
+  versions: [version("1.9", "old"), version("1.10", "new"),
+    version("1.10.0.1"), version("beta")],
 };
 
-test("groups versions, chooses the largest numeric version and persists manual selections", async () => {
+test("groups versions, links to the selected external viewer and persists manual selections", async () => {
   const storage = new Map();
   const {classes, clipboard} = setup([script], storage);
   const library = new classes["script-library"]();
@@ -113,7 +108,7 @@ test("groups versions, chooses the largest numeric version and persists manual s
   assert.equal(all(library, node => node.className === "script-card").length, 1);
   let select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1.10");
-  assert.equal(find(library, node => node.className === "card-link").href, "script.html?name=Beispiel&author=Ordnerautor&version=1.10");
+  assert.equal(find(library, node => node.className === "card-link").href, script.versions[1].viewerUrl);
   const heading = find(library, node => node.className === "card-heading");
   assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Ordnerautor"]);
   assert.equal(heading.children[3].children[0].textContent, "v");
@@ -122,48 +117,22 @@ test("groups versions, chooses the largest numeric version and persists manual s
   select.value = "beta";
   select.dispatch("change");
   assert.equal(storage.get("script-version:example"), "beta");
-  assert.equal(find(library, node => node.className === "card-link").href, "script.html?name=Beispiel&author=Ordnerautor&version=beta");
+  assert.equal(find(library, node => node.className === "card-link").href, script.versions[3].viewerUrl);
   await find(library, node => node.className === "copy").dispatch("click");
   assert.deepEqual(clipboard[0], ["beta"]);
   const next = new (setup([script], storage).classes["script-library"])();
   await next.connectedCallback();
   assert.equal(find(next, node => node.className === "version-select").value, "beta");
+  assert.equal(find(next, node => node.className === "card-link").href, script.versions[3].viewerUrl);
   storage.set("script-version:example", "removed");
   const fallback = new (setup([script], storage).classes["script-library"])();
   await fallback.connectedCallback();
   assert.equal(find(fallback, node => node.className === "version-select").value, "1.10");
 });
 
-test("sheet links select the requested version and changes update storage and content", async () => {
-  const storage = new Map([["script-version:example", "beta"]]);
-  const {classes, context, clipboard} = setup([script], storage, "?id=example&version=1.9");
-  const sheet = new classes["script-sheet"]();
-  await sheet.connectedCallback();
-  assert.equal(context.url, "/script.html?version=1.9&name=Beispiel&author=Ordnerautor");
-  assert.equal(sheet.children.length, 1);
-  assert.equal(sheet.children[0].className, "sheet");
-  const header = find(sheet, node => node.className === "sheet-header");
-  assert.ok(find(header.children[1], node => node.className === "copy"));
-  let select = find(sheet, node => node.className === "version-select");
-  assert.equal(select.value, "1.9");
-  const title = find(sheet, node => node.className === "sheet-title");
-  assert.deepEqual(title.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Alt"]);
-  assert.equal(title.children[3].children[0].textContent, "v");
-  assert.equal(title.children[3].className, "version-control muted");
-  assert.deepEqual(select.children.map(option => option.value), ["1.10", "1.9", "beta", "1.10.0.1"]);
-  assert.ok(find(sheet, node => node.tag === "h4" && node.textContent === "old"));
-  select.value = "1.10";
-  select.dispatch("change");
-  assert.equal(storage.get("script-version:example"), "1.10");
-  assert.equal(context.url, "/script.html?version=1.10&name=Beispiel&author=Ordnerautor");
-  assert.ok(find(sheet, node => node.tag === "h4" && node.textContent === "new"));
-  await find(sheet, node => node.className === "copy").dispatch("click");
-  assert.deepEqual(clipboard[0], ["1.10"]);
-});
-
 test("list metadata and search use only folder values regardless of selected version", async () => {
-  const old = {...version("1", "Alter Autor"), name: "Alter Name"};
-  const current = {...version("2", "Neuer Autor"), name: "Neuer Name"};
+  const old = {...version("1"), json: [{id: "_meta", name: "Alter Name", author: "Alter Autor"}]};
+  const current = {...version("2"), json: [{id: "_meta", name: "Neuer Name", author: "Neuer Autor"}]};
   const named = {...script, versions: [old, current]};
   const storage = new Map([["script-version:example", "1"]]);
   const {classes, clipboard} = setup([named], storage);
@@ -173,11 +142,12 @@ test("list metadata and search use only folder values regardless of selected ver
   assert.deepEqual(heading.children.slice(0, 3).map(node => node.textContent), ["Beispiel", "von", "Ordnerautor"]);
   const select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "1");
-  assert.equal(find(library, node => node.className === "card-link").href, "script.html?name=Beispiel&author=Ordnerautor&version=1");
+  assert.equal(find(library, node => node.className === "card-link").href, old.viewerUrl);
   await find(library, node => node.className === "copy").dispatch("click");
-  assert.deepEqual(clipboard[0], ["1"]);
+  assert.deepEqual(clipboard[0], old.json);
   select.value = "2";
   select.dispatch("change");
+  assert.equal(find(library, node => node.className === "card-link").href, current.viewerUrl);
   const search = find(library, node => node.type === "search");
   for (const query of ["Beispiel", "Ordnerautor"]) {
     search.value = query;
@@ -189,46 +159,14 @@ test("list metadata and search use only folder values regardless of selected ver
     search.dispatch("input");
     assert.equal(all(library, node => node.className === "script-card").length, 0);
   }
-  const next = new (setup([named], storage).classes["script-library"])();
-  await next.connectedCallback();
-  const nextSelect = find(next, node => node.className === "version-select");
-  nextSelect.value = "1";
-  nextSelect.dispatch("change");
-  assert.equal(find(next, node => node.className === "card-link").textContent, "Beispiel");
-  assert.equal(find(next, node => node.className === "card-heading").children[2].textContent, "Ordnerautor");
 });
 
-test("sheet shows selected JSON metadata and falls back independently to folder values", async () => {
-  const named = {...script, versions: [
-    {...version("1", "JSON-Autor"), name: "JSON-Name"},
-    {...version("2", "Ordnerautor"), name: "Beispiel"},
-    {...version("3", "JSON-Autor"), name: "Beispiel"},
-    {...version("4", "Ordnerautor"), name: "JSON-Name"},
-  ]};
-  const {classes, context} = setup([named], new Map(), "?name=Beispiel&version=1");
-  const sheet = new classes["script-sheet"]();
-  await sheet.connectedCallback();
-  for (const [number, name, author] of [
-    ["1", "JSON-Name", "JSON-Autor"], ["2", "Beispiel", "Ordnerautor"],
-    ["3", "Beispiel", "JSON-Autor"], ["4", "JSON-Name", "Ordnerautor"],
-  ]) {
-    const select = find(sheet, node => node.className === "version-select");
-    select.value = number;
-    select.dispatch("change");
-    const title = find(sheet, node => node.className === "sheet-title");
-    assert.deepEqual(title.children.slice(0, 3).map(node => node.textContent), [name, "von", author]);
-    assert.equal(context.document.title, `${name} | Clocktower-Skripte`);
-    assert.equal(new URLSearchParams(context.url.split("?")[1]).get("name"), "Beispiel");
-    assert.equal(new URLSearchParams(context.url.split("?")[1]).get("author"), "Ordnerautor");
-  }
-});
-
-test("same-named scripts have author-specific links, sheets and version preferences", async () => {
+test("same-named scripts retain independent viewer links and version preferences", async () => {
   const first = {...script, id: "first", legacyId: "old", author: "Autor A"};
-  const second = {...script, id: "second", legacyId: "old", author: "Autor B"};
-  const scripts = [first, second];
+  const second = {...script, id: "second", legacyId: "old", author: "Autor B",
+    versions: script.versions.map(item => ({...item, viewerUrl: `${item.viewerUrl}?other`}))};
   const storage = new Map([["script-version:old", "beta"]]);
-  const {classes} = setup(scripts, storage);
+  const {classes} = setup([first, second], storage);
   const library = new classes["script-library"]();
   await library.connectedCallback();
   let selects = all(library, node => node.className === "version-select");
@@ -238,97 +176,42 @@ test("same-named scripts have author-specific links, sheets and version preferen
   selects = all(library, node => node.className === "version-select");
   assert.deepEqual(selects.map(select => select.value), ["1.9", "1.10"]);
   const links = all(library, node => node.className === "card-link");
-  for (const [index, author] of ["Autor A", "Autor B"].entries()) {
-    const params = new URLSearchParams(links[index].href.split("?")[1]);
-    assert.equal(params.get("name"), "Beispiel");
-    assert.equal(params.get("author"), author);
-    const {classes: sheetClasses, context} = setup(scripts, storage, `?${params}`);
-    const sheet = new sheetClasses["script-sheet"]();
-    await sheet.connectedCallback();
-    const select = find(sheet, node => node.className === "version-select");
-    select.value = "beta";
-    select.dispatch("change");
-    assert.equal(new URLSearchParams(context.url.split("?")[1]).get("author"), author);
-    assert.equal(storage.get(`script-version:${scripts[index].id}`), "beta");
-  }
+  assert.deepEqual(links.map(link => link.href), [first.versions[0].viewerUrl, second.versions[1].viewerUrl]);
+  assert.equal(storage.get("script-version:first"), "1.9");
+  assert.equal(storage.has("script-version:second"), false);
 });
 
-test("ambiguous legacy links and incorrect authors do not select an arbitrary script", async () => {
-  const scripts = [
-    {...script, id: "first", legacyId: "old", author: "Autor A"},
-    {...script, id: "second", legacyId: "old", author: "Autor B"},
-  ];
-  for (const query of ["?name=Beispiel", "?id=old", "?name=Beispiel&author=Unknown"]) {
-    const {classes} = setup(scripts, new Map(), query);
-    const sheet = new classes["script-sheet"]();
-    await sheet.connectedCallback();
-    assert.equal(find(sheet, node => node.className === "sheet"), undefined);
-    assert.match(sheet.children[0].textContent, /nicht eindeutig|nicht gefunden/);
-  }
-});
-
-test("unique legacy IDs and stored preferences migrate to the author-specific identity", async () => {
+test("unique legacy stored preferences migrate to the author-specific identity", async () => {
   const migrated = {...script, id: "new", legacyId: "old"};
   const storage = new Map([["script-version:old", "beta"]]);
-  const {classes, context} = setup([migrated], storage, "?id=old");
-  const sheet = new classes["script-sheet"]();
-  await sheet.connectedCallback();
-  const select = find(sheet, node => node.className === "version-select");
+  const {classes} = setup([migrated], storage);
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const select = find(library, node => node.className === "version-select");
   assert.equal(select.value, "beta");
-  const params = new URLSearchParams(context.url.split("?")[1]);
-  assert.equal(params.get("name"), "Beispiel");
-  assert.equal(params.get("author"), "Ordnerautor");
-  assert.equal(params.has("id"), false);
   select.value = "1.9";
   select.dispatch("change");
   assert.equal(storage.get("script-version:new"), "1.9");
 });
 
-test("script names and authors with spaces, Unicode and URL delimiters round-trip in links", async () => {
-  const named = {...script, name: "Grüne Geschichten & Rätsel #1?", author: "Änne & Co. #2?"};
-  const librarySetup = setup([named]);
-  const library = new librarySetup.classes["script-library"]();
-  await library.connectedCallback();
-  const href = find(library, node => node.className === "card-link").href;
-  assert.equal(new URLSearchParams(href.split("?")[1]).get("name"), named.name);
-  assert.equal(new URLSearchParams(href.split("?")[1]).get("author"), named.author);
-  assert.ok(!href.includes("id="));
-  const {classes, context} = setup([named], new Map(), href.slice(href.indexOf("?")));
-  const sheet = new classes["script-sheet"]();
-  await sheet.connectedCallback();
-  assert.equal(find(sheet, node => node.tag === "h2").textContent, named.name);
-  const select = find(sheet, node => node.className === "version-select");
-  select.value = "beta";
-  select.dispatch("change");
-  const params = new URLSearchParams(context.url.split("?")[1]);
-  assert.equal(params.get("name"), named.name);
-  assert.equal(params.get("author"), named.author);
-  assert.equal(params.get("version"), "beta");
-  assert.equal(params.has("id"), false);
-});
-
-test("tag mappings apply in both views and filters while unmapped tags stay white", async () => {
+test("tag mappings apply in the library and filters while unmapped tags stay white", async () => {
   const tags = {"Grün": {label: "🍏Grün", color: "#65b96e"}};
-  const {classes} = setup([script], new Map(), "?id=example", tags);
-  for (const name of ["script-library", "script-sheet"]) {
-    const view = new classes[name]();
-    await view.connectedCallback();
-    const badges = all(view, node => node.className === "badge");
-    assert.equal(badges[0].textContent, "🍏Grün");
-    assert.equal(badges[0].style["--tag-color"], "#65b96e");
-    assert.equal(badges[1].textContent, "Test");
-    assert.equal(badges[1].style["--tag-color"], "#fff");
-    const title = find(view, node => node.className === (name === "script-library" ? "card-content" : "sheet-heading"));
-    assert.equal(title.children[1].className, "badges");
-    if (name === "script-library") {
-      const option = find(view, node => node.tag === "option" && node.value === "Grün");
-      assert.equal(option.textContent, "🍏Grün");
-    }
-  }
+  const {classes} = setup([script], new Map(), "", tags);
+  const library = new classes["script-library"]();
+  await library.connectedCallback();
+  const badges = all(library, node => node.className === "badge");
+  assert.equal(badges[0].textContent, "🍏Grün");
+  assert.equal(badges[0].style["--tag-color"], "#65b96e");
+  assert.equal(badges[1].textContent, "Test");
+  assert.equal(badges[1].style["--tag-color"], "#fff");
+  const title = find(library, node => node.className === "card-content");
+  assert.equal(title.children[1].className, "badges");
+  const option = find(library, node => node.tag === "option" && node.value === "Grün");
+  assert.equal(option.textContent, "🍏Grün");
 });
 
 test("numeric versions sort by components with missing components treated as zero", async () => {
-  const numbers = {...script, versions: ["2.0.1", "10", "2.1", "2", "1.99.99"].map(v => version(v, "A"))};
+  const numbers = {...script, versions: ["2.0.1", "10", "2.1", "2", "1.99.99"].map(v => version(v))};
   const {classes} = setup([numbers]);
   const library = new classes["script-library"]();
   await library.connectedCallback();
@@ -338,7 +221,7 @@ test("numeric versions sort by components with missing components treated as zer
 });
 
 test("non-numeric versions remain selectable, and tags and roles filter the selected version", async () => {
-  const other = {id: "other", name: "Andere", tags: [], versions: [version("alpha", "A")]};
+  const other = {id: "other", name: "Andere", tags: [], versions: [version("alpha")]};
   const {classes} = setup([script, other]);
   const library = new classes["script-library"]();
   await library.connectedCallback();

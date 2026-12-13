@@ -5,7 +5,6 @@
 body { margin: 0; }
 .site-header { background: radial-gradient(ellipse at top, #503330, #211d21 70%); padding: 1rem max(1.5rem, calc((100% - 1100px) / 2)); border-bottom: 1px solid #6b5144; }
 .site-header h1 { font: 700 clamp(1.4rem, 4vw, 2rem) Cinzel, serif; margin: .2rem 0; }
-.site-header a { color: #e8c890; display: inline-block; margin-bottom: .4rem; }
 main { max-width: 1100px; margin: 0 auto; padding: 2rem 1.5rem 4rem; min-height: 55vh; }
 .filters { display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 1rem; }
 label span { display: block; margin-bottom: .35rem; font-weight: 700; color: #d3c4b1; }
@@ -18,7 +17,7 @@ button:hover { background: #8e3b36; }
 .script-list { display: grid; gap: .75rem; }
 .script-card { position: relative; display: flex; align-items: center; gap: 1rem; background: #25262c; border: 1px solid #4b4140; border-radius: .4rem; padding: 1.1rem 1.3rem; }
 .card-content { flex: 1; min-width: 0; }
-.card-heading, .sheet-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: .55rem; font-size: 1.15rem; }
+.card-heading { display: flex; align-items: baseline; flex-wrap: wrap; gap: .55rem; font-size: 1.15rem; }
 .card-link { color: inherit; text-decoration: none; font-family: Cinzel, serif; font-weight: 700; overflow-wrap: anywhere; }
 .card-link:hover { color: #e8c890; }
 .card-link::after { content: ""; position: absolute; inset: 0; border-radius: .4rem; }
@@ -30,19 +29,4 @@ button:hover { background: #8e3b36; }
 .badges { display: flex; flex-wrap: wrap; gap: .35rem; margin-top: .5rem; }
 .badge { display: inline-block; border: 1px solid var(--tag-color, #fff); border-radius: 2rem; padding: .2rem .65rem; color: #fff; background: #25262c; font-size: .8rem; font-weight: 700; }
 .empty { padding: 2rem; text-align: center; color: #bcb1a6; }
-.sheet-toolbar { position: absolute; top: .5rem; right: .5rem; }
-.sheet { position: relative; background: #f2e7d0; color: #2f2927; border: 1px solid #a68e6a; padding: clamp(1.25rem, 4vw, 3rem); padding-top: 3.5rem; box-shadow: 0 8px 35px #0005; }
-.sheet .muted { color: #705e51; }
-.sheet-heading { min-width: 0; text-align: center; border-bottom: 2px solid #8e7154; padding-bottom: 1rem; }
-.sheet-heading h2 { font: inherit; font-family: Cinzel, serif; font-weight: 700; margin: 0; overflow-wrap: anywhere; }
-.sheet-title { justify-content: center; font-size: clamp(1.15rem, 3vw, 1.5rem); }
-.sheet-heading .badges { justify-content: center; }
-.logo { max-width: 160px; max-height: 100px; object-fit: contain; }
-.team h3 { font: 700 1.15rem Cinzel, serif; text-transform: capitalize; color: #823d34; border-bottom: 1px solid #b9a487; padding-bottom: .3rem; }
-.character { display: flex; align-items: center; gap: .85rem; margin: .6rem 0; break-inside: avoid; }
-.character-icon, .character-placeholder { width: 55px; height: 55px; flex: 0 0 55px; object-fit: contain; }
-.character-placeholder { display: grid; place-items: center; border: 2px solid #a48565; border-radius: 50%; color: #a48565; font-size: 1.5rem; }
-.character h4 { font: 700 1rem Cinzel, serif; margin: 0 0 .15rem; }
-.character p { margin: 0; line-height: 1.3; }
 @media (max-width: 650px) { .filters { grid-template-columns: 1fr; } .script-card { align-items: flex-start; flex-wrap: wrap; } .card-content { flex-basis: 100%; } }
-@media print { :root { background: white; } .site-header, .sheet-toolbar { display: none; } main { padding: 0; } .sheet { box-shadow: none; border: 0; padding: 0; } }

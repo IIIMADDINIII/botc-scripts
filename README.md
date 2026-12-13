@@ -26,10 +26,8 @@ dürfen denselben Skriptnamen verwenden.
 
 Der Dateiname ohne `.json` bestimmt die Version, unabhängig von `_meta.version`.
 In der Liste und bei der Suche werden unabhängig von der gewählten Version
-immer Skriptname und Autor aus dem Ordnernamen verwendet. Nur die
-Skriptübersicht verwendet `_meta.name` und `_meta.author` aus der ausgewählten
-JSON-Datei. Fehlt einer dieser Werte oder ist er leer, wird jeweils der
-entsprechende Wert aus dem Ordnernamen verwendet.
+immer Skriptname und Autor aus dem Ordnernamen verwendet. Die Metadaten in der
+JSON-Datei bleiben unverändert und werden an den externen Viewer übergeben.
 
 Standardmäßig wird die höchste numerische Version im Format `X`, `X.Y` oder
 `X.Y.Z` ausgewählt. Die Bestandteile werden numerisch verglichen; fehlende
@@ -44,18 +42,22 @@ Sowohl offizielle Charakter-IDs als auch vollständige benutzerdefinierte
 Charakterobjekte werden unterstützt. Skriptnamen, Charakterdetails und andere
 bereitgestellte Daten werden wie eingegeben angezeigt.
 
-Skriptlinks verwenden den Skriptnamen und den Autor aus dem Ordnernamen ohne
-Tags, zum Beispiel
-`script.html?name=My%20Script&author=Author%20Name&version=1.1`. Alte Links
-mit nur dem Namen oder einer ID werden umgewandelt, wenn sie genau ein Skript
-identifizieren. Bei mehrdeutigen Links muss das Skript in der Bibliothek
-ausgewählt werden. Alte Versionsauswahlen werden nur übernommen, wenn der
-Skriptname eindeutig ist.
+Skriptlinks öffnen die ausgewählte Version im
+[BOTC Script Viewer](https://botc-script-viewer.sthom.kiwi/). Die vollständige
+archivierte Skript-JSON wird beim Build als UTF-8 mit Raw-DEFLATE komprimiert
+und als URL-sicheres Base64 direkt in den Pfad `/json/<Daten>/` eingebettet.
+Beim Öffnen wird die JSON somit an den externen Viewer übermittelt; eine
+separate JSON-URL oder ein Upload ist nicht erforderlich. Bild-URLs im
+Viewer-Link verweisen auf die archivierten Dateien unter
+`raw.githubusercontent.com`, da der Viewer nur bestimmte Bild-Hosts zulässt.
+Die kopierte JSON verwendet weiterhin die Bildkopien auf unserer Website.
+Die eigene Skriptübersicht und ihre bisherigen `script.html`-Links entfallen.
+Alte Versionsauswahlen werden nur übernommen, wenn der Skriptname eindeutig ist.
 
 Ein Klick auf eine beliebige Stelle einer Skriptkarte öffnet die ausgewählte
-Version. Die Versionsauswahl und die Schaltfläche zum Kopieren bleiben separat
-bedienbar. Suche und Tag-/Rollenfilter stehen als Parameter `search`, `tag` und
-`role` in der URL der Bibliothek. Geteilte Links stellen diese Einstellungen
+Version im externen Viewer. Die Versionsauswahl und die Schaltfläche zum Kopieren
+bleiben separat bedienbar. Suche und Tag-/Rollenfilter stehen als Parameter
+`search`, `tag` und `role` in der URL der Bibliothek. Geteilte Links stellen diese Einstellungen
 wieder her; mit den Zurück- und Vorwärtsfunktionen des Browsers lassen sich
 vorherige Filterzustände wiederherstellen.
 
@@ -70,7 +72,7 @@ CSS-Rahmenfarben zugeordnet werden:
 }
 ```
 
-Die Anzeigetexte werden in beiden Ansichten und im Tag-Filter verwendet.
+Die Anzeigetexte werden in der Bibliothek und im Tag-Filter verwendet.
 Ordnernamen und Filterwerte bleiben unverändert. Nicht zugeordnete Tags behalten
 ihren ursprünglichen Text und haben einen weißen Rahmen.
 
@@ -97,8 +99,7 @@ bleiben auch nach dem Entfernen eines Skripts erhalten. Der Workflow committet
 neue Bilder in den Standardbranch und benötigt dafür Schreibrechte. Entferne
 das Archiv nicht, wenn die Originalbilder verschwinden könnten. Bild-Hosts und
 Weiterleitungen müssen zu öffentlichen IP-Adressen aufgelöst werden.
-Automatisch für offizielle Charakter-IDs ermittelte Icons werden aus dem
-offiziellen Repository geladen und sind nicht Teil des Archivs.
+Offizielle Charakter-IDs werden vom externen Viewer aufgelöst.
 
 ## Erstellen und bereitstellen
 

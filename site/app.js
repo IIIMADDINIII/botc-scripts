@@ -157,7 +157,7 @@ class ScriptLibrary extends HTMLElement {
           const content = element("div", null, "card-content");
           const heading = element("div", null, "card-heading");
           const link = element("a", script.name, "card-link");
-          link.href = `script.html?name=${encodeURIComponent(script.name)}&author=${encodeURIComponent(script.author)}&version=${encodeURIComponent(version.version)}`;
+          link.href = version.viewerUrl;
           heading.append(link, element("span", "von", "muted"), element("span", script.author),
             versionSelect(script, version, next => {
             selected.set(script.id, next);
@@ -200,104 +200,4 @@ class ScriptLibrary extends HTMLElement {
   }
 }
 
-class ScriptSheet extends HTMLElement {
-  async connectedCallback() {
-    try {
-      const params = new URLSearchParams(location.search);
-      const [scripts, tagConfig] = await libraryData;
-      const matches = scripts.filter(item => params.has("name")
-        ? item.name === params.get("name") && (!params.has("author") || item.author === params.get("author"))
-        : item.id === params.get("id") || (item.legacyId && item.legacyId === params.get("id")));
-      if (matches.length > 1) {
-        this.append(element("p", "Dieser Link ist nicht eindeutig. Bitte wähle das Skript mit dem gewünschten Autor aus der Bibliothek."));
-        return;
-      }
-      const script = matches[0];
-      if (!script) {
-        this.append(element("p", "Skript nicht gefunden. Bitte wähle ein Skript aus der Bibliothek."));
-        return;
-      }
-      params.set("name", script.name);
-      params.set("author", script.author);
-      params.delete("id");
-      history.replaceState(null, "", `${location.pathname}?${params}`);
-      let version = script.versions.find(item => item.version === params.get("version")) || savedVersion(script, scripts) || defaultVersion(script);
-      const render = () => {
-        const name = version.name || script.name;
-        const author = version.author || script.author;
-        document.title = `${name} | Clocktower-Skripte`;
-        this.replaceChildren();
-        const toolbar = element("div", null, "sheet-toolbar");
-        toolbar.append(copyButton(version));
-        const sheet = element("article", null, "sheet");
-        const header = element("div", null, "sheet-header");
-        const heading = element("div", null, "sheet-heading");
-        const logoImage = Array.isArray(version.meta.logo) ? version.meta.logo[0] : version.meta.logo;
-        if (logoImage) {
-          const logo = element("img", null, "logo");
-          logo.src = logoImage;
-          logo.alt = "";
-          heading.append(logo);
-        }
-        const title = element("div", null, "sheet-title");
-        title.append(element("h2", name), element("span", "von", "muted"), element("span", author),
-          versionSelect(script, version, next => {
-          version = next;
-          params.set("version", version.version);
-          history.replaceState(null, "", `${location.pathname}?${params}`);
-          render();
-        }));
-        heading.append(title, badges(script, tagConfig));
-        header.append(heading, toolbar);
-        sheet.append(header);
-        const groups = new Map();
-        for (const character of version.characters) {
-          const team = character.team || "other";
-          if (!groups.has(team)) groups.set(team, []);
-          groups.get(team).push(character);
-        }
-        const teamNames = {townsfolk: "Dorfbewohner", outsider: "Außenseiter", minion: "Schergen",
-          demon: "Dämonen", traveller: "Reisende", fabled: "Fabelwesen", loric: "Legenden", other: "Sonstige"};
-        const order = Object.keys(teamNames);
-        for (const team of [...groups.keys()].sort((a, b) => (order.indexOf(a) < 0 ? 99 : order.indexOf(a)) - (order.indexOf(b) < 0 ? 99 : order.indexOf(b)))) {
-          const section = element("section", null, "team");
-          section.append(element("h3", teamNames[team] || team));
-          for (const character of groups.get(team)) {
-            const row = element("div", null, "character");
-            const image = Array.isArray(character.image) ? character.image[0] : character.image;
-            if (image) {
-              const icon = element("img", null, "character-icon");
-              icon.src = image;
-              icon.alt = "";
-              icon.loading = "lazy";
-              row.append(icon);
-            } else {
-              row.append(element("span", "✦", "character-placeholder"));
-            }
-            const description = element("div");
-            description.append(element("h4", character.name || character.id || "Unbekannte Rolle"),
-              element("p", character.ability || "Keine Rollenbeschreibung verfügbar."));
-            row.append(description);
-            section.append(row);
-          }
-          sheet.append(section);
-        }
-        if (Array.isArray(version.meta.bootlegger) && version.meta.bootlegger.length) {
-          const section = element("section", null, "team");
-          section.append(element("h3", "Sonderregeln"));
-          const list = element("ul");
-          version.meta.bootlegger.forEach(rule => list.append(element("li", rule)));
-          section.append(list);
-          sheet.append(section);
-        }
-        this.append(sheet);
-      };
-      render();
-    } catch (error) {
-      this.textContent = error.message;
-    }
-  }
-}
-
 customElements.define("script-library", ScriptLibrary);
-customElements.define("script-sheet", ScriptSheet);

@@ -1,3 +1,4 @@
+import base64
 import hashlib
 import json
 import os
@@ -6,6 +7,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zlib
 from urllib.error import HTTPError
 from urllib.parse import quote
 from pathlib import Path
@@ -72,31 +74,22 @@ class BuildTests(unittest.TestCase):
                 build.build()
             self.assertFalse((root / "dist" / "catalogue.json").exists())
 
-    def test_inferred_icons_only_use_alignment_for_aligned_teams(self):
-        with tempfile.TemporaryDirectory() as directory:
-            root = Path(directory)
-            shutil.copytree(build.ROOT / "site", root / "site")
-            scripts = root / "scripts" / "Example - Author"
-            scripts.mkdir(parents=True)
-            teams = ("townsfolk", "outsider", "minion", "demon", "traveller", "fabled", "loric")
-            roles = {team: {"id": team, "team": team, "edition": "test"} for team in teams}
-            custom_image = "https://example.com/custom.webp"
-            roles["custom"] = {"id": "custom", "team": "fabled", "edition": "test", "image": custom_image}
-            (scripts / "1.json").write_text(json.dumps([*teams, "custom"]), encoding="utf-8")
-            with patch.object(build, "ROOT", root), \
-                 patch.object(build, "SCRIPTS", root / "scripts"), \
-                 patch.object(build, "ARCHIVE", root / "archive"), \
-                 patch.object(build, "DIST", root / "dist"), \
-                 patch.object(build, "load_roles", return_value=roles):
-                build.build()
-            catalogue = json.loads((root / "dist" / "catalogue.json").read_text())
-            images = {role["id"]: role["image"] for role in catalogue[0]["versions"][0]["characters"]}
-            for team, suffix in zip(teams, ("_g", "_g", "_e", "_e", "", "", "")):
-                with self.subTest(team=team):
-                    self.assertTrue(images[team].endswith(f"/test/{team}{suffix}.webp"))
-            self.assertEqual(images["custom"], custom_image)
-            self.assertEqual(json.loads((root / "dist" / "tags.json").read_text()),
-                             json.loads((root / "site" / "tags.json").read_text()))
+    def test_viewer_url_round_trips_full_unicode_script_json(self):
+        script = [
+            {"id": "_meta", "name": "Grüne Rätsel & #1?", "author": "Änne 🦉",
+             "bootlegger": ["Eine Sonderregel"], "version": "beta"},
+            "washerwoman",
+            {"id": "custom", "name": "Eigene Rolle", "ability": "Prüfe <>&?/\"",
+             "image": ["https://example.com/a.png", "https://example.com/b.svg"]},
+        ]
+        for value in ([], script):
+            with self.subTest(script=value):
+                url = build.script_viewer_url(value, "https://site.example")
+                self.assertTrue(url.startswith("https://botc-script-viewer.sthom.kiwi/json/"))
+                encoded = url.split("/")[-2]
+                self.assertRegex(encoded, r"^[A-Za-z0-9_-]+=*$")
+                data = zlib.decompress(base64.urlsafe_b64decode(encoded), wbits=-15)
+                self.assertEqual(json.loads(data.decode("utf-8")), value)
 
     def test_build_groups_versions_by_folder_and_uses_filenames(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -120,8 +113,8 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(catalogue[0]["author"], "Folder Author")
                 self.assertEqual(catalogue[0]["tags"], ["Rot", "Test"])
                 self.assertEqual([v["version"] for v in catalogue[0]["versions"]], ["1", "beta"])
-                self.assertEqual([v["name"] for v in catalogue[0]["versions"]], ["Old name", "New name"])
-                self.assertEqual([v["author"] for v in catalogue[0]["versions"]], ["1.json", "beta.json"])
+                self.assertEqual([v["json"][0]["name"] for v in catalogue[0]["versions"]], ["Old name", "New name"])
+                self.assertEqual([v["json"][0]["author"] for v in catalogue[0]["versions"]], ["1.json", "beta.json"])
                 group_id = catalogue[0]["id"]
                 (scripts / "2.json").write_text("[]", encoding="utf-8")
                 (scripts / "3.json").write_text(json.dumps([
@@ -138,11 +131,11 @@ class BuildTests(unittest.TestCase):
                 self.assertEqual(result["id"], group_id)
                 for version in result["versions"]:
                     if version["version"] in ("2", "3"):
-                        self.assertEqual((version["name"], version["author"]), ("Example", "Folder Author"))
+                        self.assertFalse(any(item.get("name") or item.get("author") for item in version["json"]))
                     elif version["version"] == "4":
-                        self.assertEqual((version["name"], version["author"]), ("JSON Name", "Folder Author"))
+                        self.assertEqual(version["json"][0], {"id": "_meta", "name": "JSON Name"})
                     elif version["version"] == "5":
-                        self.assertEqual((version["name"], version["author"]), ("Example", "JSON Author"))
+                        self.assertEqual(version["json"][0], {"id": "_meta", "author": "JSON Author"})
 
     def test_role_catalogue_cache_is_refreshed_and_used_on_download_failure(self):
         with tempfile.TemporaryDirectory() as directory, \
@@ -222,7 +215,18 @@ class BuildTests(unittest.TestCase):
                 archived = result["json"][0]["logo"]
                 self.assertTrue(archived.startswith("https://example.github.io/repo/image-archive/"))
                 self.assertEqual(result["json"][2]["image"], [archived])
+                encoded = result["viewerUrl"].split("/")[-2]
+                decoded = json.loads(zlib.decompress(base64.urlsafe_b64decode(encoded), wbits=-15))
+                raw_prefix = "https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/"
+                self.assertEqual(decoded[0]["logo"], raw_prefix + archived.rsplit("/", 1)[-1])
+                self.assertEqual(decoded[2]["image"], [decoded[0]["logo"]])
+                self.assertEqual(decoded[1], result["json"][1])
+                self.assertEqual(decoded[2]["ability"], result["json"][2]["ability"])
+                self.assertFalse((root / "dist" / "script.html").exists())
+                self.assertEqual(json.loads((root / "dist" / "tags.json").read_text()),
+                                 json.loads((root / "site" / "tags.json").read_text()))
                 background = result["json"][0]["background"]
+                self.assertEqual(decoded[0]["background"], raw_prefix + background.rsplit("/", 1)[-1])
                 self.assertTrue(background.endswith(".svg"))
                 self.assertEqual((root / "dist" / "image-archive" / background.rsplit("/", 1)[-1]).read_bytes(), svg)
                 self.assertEqual(mocked_fetch.call_count, 3)
@@ -240,7 +244,7 @@ class BuildTests(unittest.TestCase):
             root = Path(directory)
             (root / "scripts" / "example - Author").mkdir(parents=True)
             (root / "site").mkdir()
-            for name in ("index.html", "script.html", "app.js", "style.css", "tags.json"):
+            for name in ("index.html", "app.js", "style.css", "tags.json"):
                 (root / "site" / name).write_text("", encoding="utf-8")
             (root / "scripts" / "example - Author" / "1.json").write_text(json.dumps([
                 {"id": "_meta", "background": "https://example.com/image.svg?token=secret"}

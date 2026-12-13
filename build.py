@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Build the static catalogue from scripts/."""
 
+import base64
+import copy
 import hashlib
 import http.client
 import ipaddress
@@ -13,6 +15,7 @@ import socket
 import sys
 import tempfile
 import urllib.request
+import zlib
 from pathlib import Path
 from urllib.parse import quote, urlparse
 
@@ -132,6 +135,18 @@ def archive_image(url, base_url):
     return f"{base_url}/image-archive/{image.name}"
 
 
+def map_script_images(script, transform):
+    for item in script:
+        if not isinstance(item, dict):
+            continue
+        fields = ("logo", "background") if item.get("id") == "_meta" else ("image",)
+        for field in fields:
+            if field in item:
+                value = item[field]
+                item[field] = ([transform(url, item, field) for url in value]
+                               if isinstance(value, list) else transform(value, item, field))
+
+
 def archive_script_images(script, base_url, script_path):
     errors = []
 
@@ -144,15 +159,7 @@ def archive_script_images(script, base_url, script_path):
             errors.append(f"{context}: {error}")
             return url
 
-    for item in script:
-        if not isinstance(item, dict):
-            continue
-        fields = ("logo", "background") if item.get("id") == "_meta" else ("image",)
-        for field in fields:
-            if field in item:
-                value = item[field]
-                item[field] = ([archive(url, item, field) for url in value]
-                               if isinstance(value, list) else archive(value, item, field))
+    map_script_images(script, archive)
     return errors
 
 
@@ -166,6 +173,25 @@ def parse_script_folder(folder):
     raise ValueError(f"Invalid script folder {folder!r}: expected 'Script Name - Author [tag]'")
 
 
+def script_viewer_url(script, base_url):
+    viewer_script = copy.deepcopy(script)
+    archive_prefix = f"{base_url}/image-archive/"
+
+    def viewer_image(url, item, field):
+        if isinstance(url, str) and url.startswith(archive_prefix):
+            # The viewer allows GitHub raw images, but not our Pages host.
+            return ("https://raw.githubusercontent.com/IIIMADDINIII/botc-scripts/HEAD/image-archive/"
+                    + url[len(archive_prefix):])
+        return url
+
+    map_script_images(viewer_script, viewer_image)
+    data = json.dumps(viewer_script, ensure_ascii=False, separators=(",", ":")).encode("utf-8")
+    compressor = zlib.compressobj(wbits=-15)
+    compressed = compressor.compress(data) + compressor.flush()
+    encoded = base64.urlsafe_b64encode(compressed).decode("ascii")
+    return f"https://botc-script-viewer.sthom.kiwi/json/{encoded}/"
+
+
 def build():
     base_url = os.environ.get("SITE_URL", "http://localhost:8000").rstrip("/")
     parsed = urlparse(base_url)
@@ -174,7 +200,7 @@ def build():
     ARCHIVE.mkdir(exist_ok=True)
     shutil.rmtree(DIST, ignore_errors=True)
     DIST.mkdir()
-    for name in ("index.html", "script.html", "app.js", "style.css", "tags.json"):
+    for name in ("index.html", "app.js", "style.css", "tags.json"):
         shutil.copy(ROOT / "site" / name, DIST / name)
 
     paths = sorted(SCRIPTS.rglob("*.json")) if SCRIPTS.exists() else []
@@ -201,7 +227,6 @@ def build():
             if not isinstance(script, list):
                 raise ValueError("Expected a JSON array")
             image_errors.extend(archive_script_images(script, base_url, Path("scripts") / path.relative_to(SCRIPTS)))
-            meta = next((item for item in script if isinstance(item, dict) and item.get("id") == "_meta"), {})
             characters = []
             for item in script:
                 if isinstance(item, str):
@@ -210,13 +235,6 @@ def build():
                     role = {**roles.get(item.get("id"), {}), **item}
                 else:
                     continue
-                role = dict(role)
-                if not role.get("image") and role.get("edition") and role.get("id") in roles:
-                    team = role.get("team")
-                    suffix = "" if team in ("fabled", "loric", "traveller") else (
-                        "_e" if team in ("minion", "demon") else "_g")
-                    role["image"] = ("https://raw.githubusercontent.com/ThePandemoniumInstitute/"
-                                     f"botc-release/main/resources/characters/{quote(role['edition'])}/{quote(role['id'])}{suffix}.webp")
                 characters.append(role)
             identity = json.dumps([name, author], ensure_ascii=False, separators=(",", ":"))
             key = hashlib.sha256(identity.encode()).hexdigest()[:20]
@@ -227,10 +245,8 @@ def build():
                 "name": name, "author": author, "tags": tags, "versions": [],
             })
             group["versions"].append({
-                "name": meta.get("name") or name,
-                "author": meta.get("author") or author,
                 "version": path.stem,
-                "characters": characters, "meta": meta, "json": script,
+                "characters": characters, "json": script, "viewerUrl": script_viewer_url(script, base_url),
             })
         except Exception as error:
             raise ValueError(f"{path.relative_to(ROOT)}: {error}") from error
