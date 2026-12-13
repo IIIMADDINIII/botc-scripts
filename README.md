@@ -147,4 +147,13 @@ Missing scripts:
    - Adel und Intrigen
    - All in Hadikhia
    - Are you killing me?
+   - Cursed Banquet
+   - Ei guude, wie?!
+   - High Risk! High Reward!
+   - Legionette Brewing
+   - New Roshambeau
+   - Suspicios Deaths
+   - Talking Titles
    - 
+
+Killing my Darlings ist unter rot und gelb?
