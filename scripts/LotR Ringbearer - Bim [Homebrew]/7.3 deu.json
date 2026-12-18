@@ -1,0 +1,367 @@
+[
+  {
+    "id": "_meta",
+    "name": "LotR: Ringbearer",
+    "author": "Bim",
+    "background": "https://chris72.de/lotr.jpg",
+    "almanac": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/almanac.html",
+    "bootlegger": [
+      "Die Übergabe des Rings von einem bösen Spieler an den Dämon dauert zwei Nächte."
+    ]
+  },
+  {
+    "id": "merry_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/merry_lotrringbearerv7.png",
+    "firstNightReminder": "Zeige Merry eine wahre Aussage.",
+    "reminders": [
+      "Umgekehrt"
+    ],
+    "name": "Merry",
+    "team": "townsfolk",
+    "ability": "Du erfährst zu Spielbeginn eine wahre Aussage. Falls Pippin im Spiel ist, erhält einer von euch eine umgekehrte Information.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Ich glaube nicht, dass er vom zweiten Frühstück weiß, Pip.",
+    "firstNight": 25
+  },
+  {
+    "id": "pippin_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/pippin_lotrringbearerv7.png",
+    "firstNightReminder": "Zeige Pippin eine falsche Aussage.",
+    "name": "Pippin",
+    "team": "townsfolk",
+    "ability": "Du erfährst zu Spielbeginn eine falsche Aussage.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Auf so einer Mission... Vorhaben... Dingsbums braucht man verständige Leute.",
+    "firstNight": 26
+  },
+  {
+    "id": "legolas_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/legolas_lotrringbearerv7.png",
+    "firstNightReminder": "Zeige Legolas 2 Spieler.",
+    "reminders": [
+      "Weiß",
+      "Weiß"
+    ],
+    "name": "Legolas",
+    "team": "townsfolk",
+    "ability": "Du erfährst zu Spielbeginn 2 Spieler; mindestens einer von ihnen ist kein Dorfbewohner.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Rot geht die Sonne auf. In der Nacht ist Blut geflossen.",
+    "firstNight": 27
+  },
+  {
+    "id": "aragorn_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/aragorn_lotrringbearerv7.png",
+    "firstNightReminder": "Zeige Aragorn 2 Charaktere (oder 1, falls er der Ringträger ist).",
+    "otherNightReminder": "Zeige Aragorn 2 Charaktere (oder 1, falls er der Ringträger ist).",
+    "reminders": [
+      "Erfahren",
+      "Erfahren"
+    ],
+    "name": "Aragorn",
+    "team": "townsfolk",
+    "ability": "Jede Nacht erfährst du 2 Charaktere: mindestens 1 ist im Spiel. Ringträger: Du erfährst stattdessen nur 1.",
+    "flavor": "Haltet stand, Haltet stand! Söhne Gondors, Rohans, meine Brüder! In euren Augen sehe ich dieselbe Furcht, die auch mich packen würde. Es mag ein Tag kommen, da der Mut der Menschen versagt, da wir unsere Gefährten im Stich lassen und alle Bande der Gemeinschaft sprengen, aber dieser Tag ist heute nicht! Eine Stunde der Wölfe und zerschmetterter Schilde, da das Zeitalter der Menschen untergeht! Aber dieser Tag ist heute nicht! Heute kämpfen wir! Bei allem, was euch teuer ist auf dieser guten Erde, sage ich euch: Haltet stand, Männer des Westens!",
+    "firstNight": 29,
+    "otherNight": 12
+  },
+  {
+    "id": "galadriel_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/galadriel_lotrringbearerv7.png",
+    "firstNightReminder": "Zeige Galadriel einen Spieler.",
+    "otherNightReminder": "Zeige Galadriel einen Spieler.",
+    "reminders": [
+      "Weiß"
+    ],
+    "name": "Galadriel",
+    "team": "townsfolk",
+    "ability": "Jede Nacht erfährst du einen Spieler mit einem anderen Charaktertyp als in der vorherigen Nacht. Der Ringträger könnte für dich als falscher Typ wahrgenommen werden.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Anstelle eines Dunklen Herrschers hättet ihr eine Königin! Nicht dunkel, aber schön und schrecklich wie der Morgen! Trügerisch wie das Meer! Stärker als die Grundfesten der Erde! Alle sollen mich lieben und verzweifeln!",
+    "firstNight": 28,
+    "otherNight": 13
+  },
+  {
+    "id": "treebeard_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/treebeard_lotrringbearerv7.png",
+    "otherNightReminder": "Zeige Baumbart Gut oder Böse (falls er aufwacht).",
+    "reminders": [
+      "Eilig",
+      "Burárum"
+    ],
+    "name": "Baumbart",
+    "team": "townsfolk",
+    "ability": "Jede Nacht*, falls du heute für genau 1 Spieler gestimmt hast, erfährst du dessen Gesinnung.",
+    "flavor": "Wir dürfen nichts überstürzen. Mir ist zu heiß geworden. Ich muss mich abkühlen und nachdenken; denn es ist leichter 'Halt!' zu rufen, als es zu tun.",
+    "otherNight": 11
+  },
+  {
+    "id": "gimli_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/gimli_lotrringbearerv7.png",
+    "otherNightReminder": "Falls der Ringträger gestorben ist, zeige Gimli einen Charakter.",
+    "reminders": [
+      "Trauer"
+    ],
+    "name": "Gimli",
+    "team": "townsfolk",
+    "ability": "Jede Nacht*, falls der Ringträger seit der letzten Nacht gestorben ist, erfährst du den Charakter, der am meisten dafür verantwortlich ist.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Treulos ist der, der 'Lebewohl' sagt, wenn die Straße dunkel wird.",
+    "otherNight": 14
+  },
+  {
+    "id": "samwise_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/samwise_lotrringbearerv7.png",
+    "name": "Samweis",
+    "team": "townsfolk",
+    "ability": "Jeden Tag wählst du privat 2 Spieler: Du erfährst eine wahre Information über nur 1 von ihnen (du erfährst nicht, über wen).",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Ich habe nicht gehorcht, Herr, ehrlich nicht. Ich habe nur das Gras unter dem Fenster geschnitten, wenn Sie mir folgen wollen."
+  },
+  {
+    "id": "faramir_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/faramir_lotrringbearerv7.png",
+    "otherNightReminder": "Wecke Faramir, falls er den Hingerichteten nominiert hat.",
+    "reminders": [
+      "Gnade?",
+      "Lebendig",
+      "Keine Fähigkeit"
+    ],
+    "name": "Faramir",
+    "team": "townsfolk",
+    "ability": "Einmal pro Spiel in der Nacht* kannst du wählen, dass der von dir nominierte hingerichtete Spieler wiederbelebt wird, falls er gut ist.",
+    "flavor": "Ich würde dieses Ding nicht nehmen, selbst wenn es am Wegesrand läge. Nicht einmal, wenn Minas Tirith in Trümmern fiele und ich allein es retten könnte, indem ich die Waffe des Dunklen Herrschers zu ihrem Wohl und meinem Ruhm brauchte. Nein, solche Triumphi wünsche ich mir nicht.",
+    "otherNight": 8
+  },
+  {
+    "id": "boromir_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/boromir_lotrringbearerv7.png",
+    "otherNightReminder": "Boromir könnte sterben, falls ein böser Spieler den Ring trägt.",
+    "reminders": [
+      "Tot"
+    ],
+    "name": "Boromir",
+    "team": "townsfolk",
+    "ability": "Solange ein böser Spieler den Ring trägt, könntest du jederzeit sterben.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Ich wäre dir gefolgt, mein Bruder... mein Hauptmann... mein König.",
+    "otherNight": 6
+  },
+  {
+    "id": "bilbo_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/bilbo_lotrringbearerv7.png",
+    "reminders": [
+      "Keine Fähigkeit"
+    ],
+    "name": "Bilbo",
+    "team": "townsfolk",
+    "ability": "Böse Spieler geben den Ring an dich weiter (1x), bei tot oder durch freiwillige Weitergabe und erfahren danach, wer du bist.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Es ist eine gefährliche Sache, Frodo, aus deiner Tür zu gehen... man weiß nie, wohin es einen treibt."
+  },
+  {
+    "id": "owyn_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/owyn_lotrringbearerv7.png",
+    "reminders": [
+      "Keine Fähigkeit"
+    ],
+    "name": "Éowyn",
+    "team": "townsfolk",
+    "ability": "Das 1. Mal, wenn du einen Spieler nominierst: Falls er der nächstgelegene sterbliche böse Spieler ist, wird er sofort hingerichtet.",
+    "flavor": "Ich bin kein lebender Mann!"
+  },
+  {
+    "id": "gandalf_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/gandalf_lotrringbearerv7.png",
+    "otherNightReminder": "Falls Gandalf heute oder letzte Nacht durch den Dämon gestorben ist, wird er wiederbelebt.",
+    "reminders": [
+      "Wiederbelebt",
+      "Wunsch genutzt"
+    ],
+    "name": "Gandalf",
+    "team": "townsfolk",
+    "ability": "Falls dich der Dämon tötet, wirst du in dieser Nacht wiederbelebt (1x). Ringträger: Einmal pro Spiel kannst du tagsüber geheim einen Wunsch äußern.",
+    "attribution": "@Lumious, for the custom image.",
+    "flavor": "Ich bin ein Diener des Geheimen Feuers, Gebieter über die Flamme von Anor. Du kannst nicht vorbei! Das dunkle Feuer wird dir nichts nützen, Flamme von Udûn. Zurück zur Schattentiefe! Du kannst nicht vorbei.",
+    "otherNight": 9
+  },
+  {
+    "id": "frodo_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/frodo_lotrringbearerv7.png",
+    "otherNightReminder": "Zeige Sauron den Ringträger (Nicht Frodo)",
+    "setup": true,
+    "name": "Frodo",
+    "team": "outsider",
+    "ability": "Jede Nacht*, falls du nicht den Ring trägst, erfährt Sauron, welcher Charakter ihn trägt. [Du bist der Start-Ringträger]",
+    "flavor": "Ich will den Ring nehmen, obwohl ich den Weg nicht kenne.",
+    "otherNight": 7
+  },
+  {
+    "id": "denethor_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/denethor_lotrringbearerv7.png",
+    "reminders": [
+      "Einmal (Lebendig)",
+      "Einmal (Tot)"
+    ],
+    "name": "Denethor",
+    "team": "outsider",
+    "ability": "Einmal während du lebst oder einmal während du tot bist, könnte die Fähigkeit eines Dorfbewohners fehlerhafte Informationen liefern oder erfolgreich sein, wenn sie es nicht sollte.",
+    "flavor": "Gondor hat keinen König."
+  },
+  {
+    "id": "gollum_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/gollum_lotrringbearerv7.png",
+    "otherNightReminder": "Gollum könnte den Ring verlieren. Gierige Ringträger könnten sich verwandeln.",
+    "name": "Gollum",
+    "team": "outsider",
+    "ability": "Stirbst du mit dem Ring, gewinnst nur du. Jede Nacht* könntest du den Ring verlieren. Gierige Ringträger könnten zu Gollum werden.",
+    "flavor": "Mein... Schatz...",
+    "otherNight": 4
+  },
+  {
+    "id": "oathbreaker_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/oathbreaker_lotrringbearerv7.png",
+    "name": "Eidbrecher",
+    "team": "outsider",
+    "ability": "Du bist böse. (Solange du diese Fähigkeit hast). Wenn du Ringträger bist und stirbst, geht der Ring an einen Guten.",
+    "flavor": "Niemand außer dem König von Gondor kann mir befehlen."
+  },
+  {
+    "id": "mouthofsauron_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/mouthofsauron_lotrringbearerv7.png",
+    "reminders": [
+      "Alles ist verloren!"
+    ],
+    "setup": true,
+    "name": "Saurons Mund",
+    "team": "minion",
+    "ability": "Solange ein böser Spieler den Ring trägt, liefern die Fähigkeiten von Dorfbewohnern fehlerhafte Informationen. [+1 Außenseiter]",
+    "flavor": "Der Reiter war ganz in Schwarz gekleidet, und schwarz war sein hoher Helm... und sein Name wird in keiner Geschichte erwähnt; denn er selbst hatte ihn vergessen und sagte: 'Ich bin Saurons Mund.'"
+  },
+  {
+    "id": "saruman_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/saruman_lotrringbearerv7.png",
+    "reminders": [
+      "Keine Fähigkeit"
+    ],
+    "name": "Saruman",
+    "team": "minion",
+    "ability": "Einmal pro Spiel am Tag, falls die Toten genauso viele oder mehr als die Lebenden sind, äußere geheim einen Wunsch. Bis dahin könntest du als gut wahrgenommen werden.",
+    "flavor": "Gegen die Macht Mordors kann es keinen Sieg geben."
+  },
+  {
+    "id": "wormtongue_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/wormtongue_lotrringbearerv7.png",
+    "remindersGlobal": [
+      "Berater"
+    ],
+    "setup": true,
+    "name": "Schlangenzunge",
+    "team": "minion",
+    "ability": "Der Ringträger 'passt auf Schlangenzunge auf' und registriert als Scherge (erfährt dies aber nicht und behält seine Rolle und Gesinnung). Einmal pro Spiel in der Nacht* darf Sauron 1 Spieler böse machen. [+1 Außenseiter]",
+    "flavor": "Warum aufbäumt Ihr diese Sorgen auf einen ohnehin schon belasteten Geist?"
+  },
+  {
+    "id": "witchking_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/witchking_lotrringbearerv7.png",
+    "firstNightReminder": "Der Hexenkönig wählt einen Spieler.",
+    "otherNightReminder": "Der Hexenkönig wählt einen Spieler.",
+    "reminders": [
+      "Vergiftet"
+    ],
+    "name": "Hexenkönig",
+    "team": "minion",
+    "ability": "Jede Nacht wählst du einen Spieler: Du erfährst, ob er vergiftet ist. Einer der Dorfbewohner-Nachbarn des Ringträgers ist vergiftet.",
+    "flavor": "Kein lebender Mann kann mich aufhalten!",
+    "firstNight": 24,
+    "otherNight": 10
+  },
+  {
+    "id": "sauron_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/sauron_lotrringbearerv7.png",
+    "name": "Sauron",
+    "team": "demon",
+    "ability": "Am Ende jedes Tages wählst du öffentlich einen Spieler: Er stirbt. Du stirbst genau dann, wenn es keine lebenden Schergen gibt.",
+    "flavor": "Verborgen in seiner Festung sieht der Herr von Mordor alles. Sein Blick durchdringt Wolken, Schatten, Erde und Fleisch."
+  },
+  {
+    "id": "theonering_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/theonering_lotrringbearerv7.png",
+    "firstNightReminder": "Informiere den Ringträger, dass er den Ring trägt. Falls der Hexenkönig im Spiel ist, vergifte einen der Dorfbewohner-Nachbarn des Ringträgers.",
+    "otherNightReminder": "Bitte den Ringträger, den Ring weiterzugeben. Informiere den neuen Ringträger (falls vorhanden). Falls der Hexenkönig im Spiel ist, vergifte einen der Dorfbewohner-Nachbarn des Ringträgers.",
+    "reminders": [
+      "Ringträger"
+    ],
+    "remindersGlobal": [
+      "Ringträger"
+    ],
+    "name": "Der Eine Ring",
+    "team": "fabled",
+    "ability": "Ein Dorfbewohner ist der Ringträger. Jede Nacht* darf der Ringträger den Ring an einen anderen lebenden Spieler weitergeben (der erfährt, dass er ihn trägt). Trägt der Dämon den Ring, gewinnt das Böse. Stirbt der Ringträger, gibt er den Ring heute Nacht an einen gegnerischen Spieler weiter.",
+    "flavor": "Ein Ring, sie zu knechten, sie alle zu finden,\n\nIns Dunkel zu treiben und ewig zu binden.",
+    "firstNight": 12,
+    "otherNight": 3
+  },
+  {
+    "id": "balrog_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/balrog_lotrringbearerv7.png",
+    "name": "Balrog",
+    "team": "traveller",
+    "ability": "Jeden Tag darfst du für jede verbrauchte Abstimmungs-Münze einen Schritt gehen: Der letzte Spieler, an dem du vorbeigekommen bist, stirbt.",
+    "flavor": "Moria... Du fürchtest dich, in diese Minen zu gehen. Die Zwerge schürften zu gierig und zu tief. Du weißt, was sie in der Dunkelheit von Khazad-dûm geweckt haben... Schatten und Flamme."
+  },
+  {
+    "id": "bombadil_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/bombadil_lotrringbearerv7.png",
+    "name": "Bombadil",
+    "team": "traveller",
+    "ability": "Einmal pro Spiel, in der Dämmerung, darfst du alle Spieler zum Schweigen bringen, ins Grimoire schauen, 1 Wort zu 1 Spieler flüstern und gehen.",
+    "flavor": "Hey dol! lustiger dol! Ringel-dingel-dillo!\nRingel-dingel! Hüpf entlang! Fal lal die Weide!\nTom Bom, fröhlicher Tom, Tom Bombadillo!"
+  },
+  {
+    "id": "radagast_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/radagast_lotrringbearerv7.png",
+    "reminders": [
+      "Keine Fähigkeit"
+    ],
+    "name": "Radagast",
+    "team": "traveller",
+    "ability": "Du erfährst nicht, wer der Dämon ist. Einmal pro Spiel, falls Sauron zustimmt, darfst du geheim den Geschichtenerzähler besuchen und einen Wunsch äußern.",
+    "flavor": "Ich denke, er ist auf seine Weise ein sehr großer Zauberer. Er ist eine sanfte Seele, die die Gesellschaft von Tieren anderen vorzieht. Er wacht über die weiten Waldgebiete im Osten. Und das ist auch gut so. Denn das Böse wird immer versuchen, in dieser Welt Fuß zu fassen."
+  },
+  {
+    "id": "lobelia_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/lobelia_lotrringbearerv7.png",
+    "firstNightReminder": "Zeige Lobelia einen Spieler.",
+    "otherNightReminder": "Zeige Lobelia einen Spieler.",
+    "reminders": [
+      "Erfahren",
+      "Verdoppelt",
+      "Verdoppelt",
+      "Verdoppelt",
+      "Verdoppelt"
+    ],
+    "name": "Lobelia",
+    "team": "traveller",
+    "ability": "Jede Nacht erfährst du einen Spieler: Wenn er heute stirbt, verdoppelt sich deine Stimme bei Abstimmungen dauerhaft.",
+    "flavor": "Lobelia Sackville-Baggins. Sie hatte alle meine Löffel in ihren Taschen stecken. Hah! Schreckliche Frau; behaltet sie gut im Auge, wenn ich... wenn ich... wenn ich...",
+    "firstNight": 11,
+    "otherNight": 2
+  },
+  {
+    "id": "ferny_lotrringbearerv7",
+    "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/ferny_lotrringbearerv7.png",
+    "otherNightReminder": "Der gewählte Spieler nutzt seinen Marker.",
+    "reminders": [
+      "Vergiftet?",
+      "Tot?",
+      "Erfahren?",
+      "Sicher?"
+    ],
+    "name": "Lutz",
+    "team": "traveller",
+    "ability": "Jeden Tag darfst du einem anderen Spieler einen Erinnerungsmarker anbieten. Heute Nacht nutzt er ihn, aber er könnte fehlschlagen.",
+    "flavor": "Was Lutz betrifft, er würde jedem alles verkaufen oder aus lauter Vergnügen Unruhe stiften.",
+    "otherNight": 5
+  }
+]

@@ -1,15 +1,14 @@
 [
   {
     "id": "_meta",
-    "name": "LotR: Ringbearer (changed)",
+    "name": "LotR: Ringbearer",
     "author": "Bim",
-	"background":"https://chris72.de/lotr.jpg",
+    "background": "https://chris72.de/lotr.jpg",
     "almanac": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/almanac.html",
- "bootlegger": [
+    "bootlegger": [
       "Die Übergabe des Rings von einem bösen Spieler an den Dämon dauert zwei Nächte."
     ]
   },
-
   {
     "id": "merry_lotrringbearerv7",
     "image": "https://www.bloodstar.xyz/p/Bim/LOTR-Ringbearer-v7/merry_lotrringbearerv7.png",
